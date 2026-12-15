@@ -6,68 +6,66 @@ import {
   Building2,
   Check,
   ClipboardList,
-  CreditCard,
+  Palette,
   FileText,
   Landmark,
   Megaphone,
   PawPrint,
   ScanLine,
   ShieldCheck,
-  Sparkles,
+  FileSpreadsheet,
+  Plus,
   Stamp,
   Users,
   Wrench,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePlans } from '@/features/landing/hooks/use-plans'
 import { useAuthStore } from '@/store/auth-store'
 import { formatCurrency } from '@/lib/format'
 import { usePageTitle } from '@/lib/use-page-title'
-import { cn } from '@/lib/utils'
 import type { SubscriptionPlan } from '@/types/api'
 
-const CORE_FEATURES = [
-  {
-    icon: Users,
-    title: 'Residents & households',
-    description:
-      'Manage owners, renters, and households with full occupancy history, ownership transfers, and verification.',
-  },
-  {
-    icon: Megaphone,
-    title: 'Community communication',
-    description:
-      'Publish announcements, schedule events with RSVPs, and run community polls — all in one hub.',
-  },
+const TASKS = [
   {
     icon: Building2,
-    title: 'Facilities & reservations',
-    description:
-      'Book clubhouses, courts, pools, and more. Approvals, item lending, and schedule management built in.',
-  },
-  {
-    icon: ClipboardList,
-    title: 'Complaints & maintenance',
-    description:
-      'Residents file service requests with tracking, assignment, and resolution workflows for your officers.',
+    title: 'Reserve the clubhouse',
+    resident: 'Check the calendar, pick an available time and send a reservation request.',
+    officer: 'Review requests against the facility schedule and approve bookings.',
   },
   {
     icon: Landmark,
-    title: 'Payments & billing',
-    description:
-      'Issue monthly dues, track assessments, accept cash/bank/GCash payments, and reconcile income statements.',
+    title: 'Keep track of dues',
+    resident: 'Check household assessments and review past payments.',
+    officer: 'Issue monthly dues, record payments and check which households still have a balance.',
   },
   {
-    icon: BarChart3,
-    title: 'Reports & analytics',
-    description:
-      'Export 12+ report types, analyze financial trends, and make data-driven decisions for your community.',
+    icon: ClipboardList,
+    title: 'Report a maintenance issue',
+    resident: 'Report a broken streetlight and follow the status of your request.',
+    officer: 'Assign the repair, update the request and mark it resolved when the work is done.',
+  },
+  {
+    icon: Megaphone,
+    title: 'Organize a neighborhood meeting',
+    resident: 'Read the announcement, RSVP to the event and vote in community polls.',
+    officer: 'Post the meeting details, track attendance responses and run a poll.',
+  },
+  {
+    icon: Users,
+    title: 'Register a household',
+    resident: 'Register as an owner or renter and link your account to your unit.',
+    officer: 'Verify residents, manage household members and keep occupancy records up to date.',
   },
 ]
 
 const EXTENDED_FEATURES = [
+  {
+    icon: BarChart3,
+    title: 'Financial reports',
+    description: 'Review income and export reports.',
+  },
   {
     icon: ScanLine,
     title: 'Visitor & gate management',
@@ -81,64 +79,54 @@ const EXTENDED_FEATURES = [
   {
     icon: FileText,
     title: 'Documents & records',
-    description: 'Centralized secure storage for HOA records.',
+    description: 'Keep association documents together.',
   },
   {
     icon: Bell,
     title: 'Notifications',
-    description: '11 notification types with in-app inbox.',
+    description: 'Read community updates in your inbox.',
   },
   {
     icon: ShieldCheck,
     title: 'Audit logging',
-    description: 'Full trail on every action, forever.',
+    description: 'Review recorded changes and who made them.',
   },
   {
-    icon: Sparkles,
+    icon: FileSpreadsheet,
     title: 'Import & export',
-    description: 'CSV/XLSX for all major data modules.',
+    description: 'Move records using CSV or Excel files.',
   },
   {
-    icon: CreditCard,
+    icon: Palette,
     title: 'Community branding',
-    description: '8 themes, white-label, custom colors.',
+    description: 'Use your association’s logo and colors.',
   },
   {
     icon: Users,
     title: 'Role-based access',
-    description: '130+ granular permissions per role.',
+    description: 'Choose what each role can view and edit.',
   },
 ]
 
 const OPTIONAL_FEATURES = [
   {
     icon: ShieldCheck,
-    title: 'Good / Bad Standing',
+    title: 'Household standing',
     description:
       'Compute household standing from payment records. Generate QR verification passes for the gate. Restrict facility reservations for delinquent households.',
-    badge: 'Add-on',
   },
   {
     icon: PawPrint,
     title: 'Pet Registration',
     description:
       'Register pets by species with photo, microchip, and vaccination certificates. Approve or auto-verify registrations linked to households.',
-    badge: 'Add-on',
   },
   {
     icon: Stamp,
     title: 'Vehicle Stickers',
     description:
       'Issue and manage parking stickers with verification, renewal, expiry tracking, and associated fees.',
-    badge: 'Add-on',
   },
-]
-
-const STATS = [
-  { value: '50+', label: 'Features built' },
-  { value: '130+', label: 'Granular permissions' },
-  { value: '9', label: 'Facility types' },
-  { value: '24/7', label: 'Cloud access' },
 ]
 
 function Neighborhood() {
@@ -178,86 +166,38 @@ function Neighborhood() {
   )
 }
 
-function PlanCard({
-  plan,
-  highlighted,
-}: {
-  plan: SubscriptionPlan
-  highlighted: boolean
-}) {
+function PlanCard({ plan }: { plan: SubscriptionPlan }) {
   const navigate = useNavigate()
   const linkedFeatures = plan.planFeatures?.map((pf) => pf.feature) ?? []
-  const standardIncluded = linkedFeatures.filter((f) => f.type === 'STANDARD')
-  const optionalIncluded = linkedFeatures.filter((f) => f.type === 'OPTIONAL')
-  const hasLinked = linkedFeatures.length > 0
+  const features = plan.includesAllFeatures
+    ? ['All features included']
+    : linkedFeatures.length
+      ? linkedFeatures.map((feature) => feature.name)
+      : plan.features ?? []
 
   return (
-    <div
-      className={cn(
-        'relative flex flex-col rounded-2xl border bg-card p-6 transition-all duration-200 motion-safe:hover:-translate-y-1 hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10',
-        highlighted
-          ? 'border-primary shadow-lg shadow-primary/10'
-          : 'border-border',
-      )}
-    >
-      {highlighted ? (
-        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
-          Most popular
-        </Badge>
-      ) : null}
+    <div className="flex min-w-0 flex-col rounded-2xl border bg-card p-6">
       <h3 className="text-lg font-semibold">{plan.name}</h3>
       <p className="mt-1 min-h-10 text-sm text-muted-foreground">
         {plan.description}
       </p>
-      <div className="mt-4 flex items-baseline gap-1">
-        <span className="text-3xl font-bold">{formatCurrency(plan.price)}</span>
+      <div className="mt-4 flex flex-wrap items-baseline gap-1">
+        <span className="text-2xl font-bold">{formatCurrency(plan.price)}</span>
         <span className="text-sm text-muted-foreground">
           /{plan.billingCycle === 'YEARLY' ? 'year' : 'month'}
         </span>
       </div>
 
-      {plan.includesAllFeatures ? (
-        <ul className="mt-6 flex flex-1 flex-col gap-2.5">
-          <li className="flex items-start gap-2 text-sm">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <span>All features included</span>
+      <ul className="mt-6 flex flex-1 flex-col gap-2.5">
+        {features.map((feature) => (
+          <li key={feature} className="flex items-start gap-2 text-sm">
+            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+            {feature}
           </li>
-          <li className="flex items-start gap-2 text-sm">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <span>Every current and future module</span>
-          </li>
-        </ul>
-      ) : hasLinked ? (
-        <ul className="mt-6 flex flex-1 flex-col gap-2.5">
-          {optionalIncluded.map((feature) => (
-            <li key={feature.id} className="flex items-start gap-2 text-sm">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span>{feature.name}</span>
-            </li>
-          ))}
-          <li className="flex items-start gap-2 text-sm text-muted-foreground">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground opacity-50" />
-            <span>
-              {standardIncluded.length > 0
-                ? `Plus ${standardIncluded.length} standard modules`
-                : 'All standard modules included'}
-            </span>
-          </li>
-        </ul>
-      ) : (
-        <ul className="mt-6 flex flex-1 flex-col gap-2.5">
-          {(plan.features ?? []).map((feature) => (
-            <li key={feature} className="flex items-start gap-2 text-sm">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span>{feature}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
+        ))}
+      </ul>
       <Button
         className="mt-6"
-        variant={highlighted ? 'default' : 'outline'}
         onClick={() => navigate('/get-started', { state: { planId: plan.id } })}
       >
         Get started
@@ -271,7 +211,7 @@ export default function LandingPage() {
   const isAuthenticated = useAuthStore(
     (state) => state.status === 'authenticated',
   )
-  const { data: plans, isLoading } = usePlans()
+  const { data: plans, isLoading, isError, refetch } = usePlans()
 
   usePageTitle('CommunityOS — Run your community on one platform')
 
@@ -296,14 +236,12 @@ export default function LandingPage() {
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
             <a href="#features" className="hover:text-foreground">
-              Features
+              How it works
             </a>
             <a href="#addons" className="hover:text-foreground">
               Add-ons
             </a>
-            <a href="#how-it-works" className="hover:text-foreground">
-              How it works
-            </a>
+
             <a href="#pricing" className="hover:text-foreground">
               Pricing
             </a>
@@ -340,238 +278,105 @@ export default function LandingPage() {
               For Philippine HOAs
             </p>
             <h1 className="mt-5 font-serif text-5xl leading-[1.02] tracking-[-0.045em] sm:text-7xl">
-              One home for <br />
-              <em className="text-primary">your community.</em>
+              Your HOA, <br />
+              <em className="text-primary">close to home.</em>
             </h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
-              Collect dues, book shared spaces and keep residents informed.
-              CommunityOS brings your HOA’s daily work together.
+              Residents can request the clubhouse or report a broken streetlight. Officers can review requests, track dues and share updates.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <Button size="lg" onClick={() => navigate(isAuthenticated ? '/app/dashboard' : '/get-started')}>
-                {isAuthenticated ? 'Open dashboard' : 'Get started free'}
+                {isAuthenticated ? 'Open dashboard' : 'Register your HOA'}
                 <ArrowRight aria-hidden="true" />
               </Button>
-              <a href="#how-it-works" className="text-sm font-semibold underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
-                How it works
+              <a href="#features" className="text-sm font-semibold underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
+                Explore tasks
               </a>
             </div>
-            {!isAuthenticated && (
-              <p className="mt-4 text-xs text-muted-foreground">
-                Free 30-day trial · No credit card required
-              </p>
-            )}
+
           </div>
           <div className="overflow-hidden rounded-t-[50%_85%] rounded-b-3xl bg-gradient-to-b from-[#c7e5dc] to-[#fff2cf] pt-[12%] dark:brightness-85">
             <Neighborhood />
           </div>
         </section>
 
-        {/* ===================== STATS ===================== */}
-        <section className="bg-[#154c3d] text-white">
-          <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-4 px-4 py-8 sm:grid-cols-4">
-            {STATS.map((stat) => (
-              <div key={stat.label} className="text-center">
-                <p className="font-serif text-4xl text-[#ffe0ac]">{stat.value}</p>
-                <p className="mt-1 text-sm text-white/85">
-                  {stat.label}
-                </p>
+        <section id="features" className="border-y bg-muted/45">
+          <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 lg:grid-cols-[2fr_3fr] lg:py-20">
+            <div>
+              <h2 className="max-w-sm tracking-tight">How it works</h2>
+              <p className="mt-4 max-w-xs leading-relaxed text-muted-foreground">
+                Pick a task to see how residents and HOA officers work together.
+              </p>
+            </div>
+            <div className="divide-y border-y">
+              {TASKS.map(({ icon: Icon, title, resident, officer }, index) => (
+                <details key={title} open={index === 0} className="group">
+                  <summary className="flex cursor-pointer list-none items-center gap-4 py-5 font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                    <Icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                    {title}
+                    <Plus aria-hidden="true" className="ml-auto size-5 shrink-0 group-open:rotate-45 motion-safe:transition-transform" />
+                  </summary>
+                  <dl className="grid gap-5 pb-6 text-sm leading-relaxed sm:grid-cols-2 sm:pl-9">
+                    <div>
+                      <dt className="font-semibold text-primary">Residents</dt>
+                      <dd className="mt-1 text-muted-foreground">{resident}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-primary">HOA officers</dt>
+                      <dd className="mt-1 text-muted-foreground">{officer}</dd>
+                    </div>
+                  </dl>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-5 py-16">
+          <h2 className="tracking-tight">Inside the HOA office</h2>
+          <div className="mt-8 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+            {EXTENDED_FEATURES.map(({ icon: Icon, title, description }) => (
+              <div key={title} className="flex gap-4 border-t py-5">
+                <Icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-primary" />
+                <div>
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
 
-        {/* ===================== CORE FEATURES ===================== */}
-        <section id="features" className="mx-auto w-full max-w-6xl px-4 py-16">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold tracking-tight">
-              Everything your community needs
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-              A complete toolkit built for how HOAs actually operate.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {CORE_FEATURES.map((feature) => {
-              const Icon = feature.icon
-              return (
-                <div
-                  key={feature.title}
-                  className="rounded-2xl border bg-card p-6"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="mt-4 font-semibold">{feature.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {feature.description}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
-        {/* ===================== EXTENDED FEATURES ===================== */}
-        <section className="border-t bg-muted/40">
-          <div className="mx-auto w-full max-w-6xl px-4 py-16">
-            <div className="text-center">
-              <h2 className="text-3xl font-bold tracking-tight">
-                Built for every aspect of community life
-              </h2>
-              <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-                From gate security to document management — nothing left to
-                chance.
-              </p>
-            </div>
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {EXTENDED_FEATURES.map((feature) => {
-                const Icon = feature.icon
-                return (
-                  <div
-                    key={feature.title}
-                    className="rounded-2xl border bg-card p-5"
-                  >
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <h3 className="mt-3 text-sm font-semibold">
-                      {feature.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {feature.description}
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ===================== OPTIONAL ADD-ONS ===================== */}
-        <section id="addons" className="mx-auto w-full max-w-6xl px-4 py-16">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold tracking-tight">
-              Extend your platform with add-on modules
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-              Enable only the optional modules your HOA needs. Toggle them on
-              per community from the admin panel.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {OPTIONAL_FEATURES.map((feature) => {
-              const Icon = feature.icon
-              return (
-                <div
-                  key={feature.title}
-                  className="flex flex-col rounded-2xl border bg-card p-6"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <Badge variant="warning">{feature.badge}</Badge>
-                  </div>
-                  <h3 className="mt-4 font-semibold">{feature.title}</h3>
-                  <p className="mt-1 flex-1 text-sm text-muted-foreground">
-                    {feature.description}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
-        {/* ===================== HOW IT WORKS ===================== */}
-        <section id="how-it-works" className="border-t bg-muted/40">
-          <div className="mx-auto w-full max-w-6xl px-4 py-16">
-            <div className="text-center">
-              <h2 className="text-3xl font-bold tracking-tight">
-                Up and running in minutes
-              </h2>
-              <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-                No technical skills needed. Start managing your community today.
-              </p>
-            </div>
-            <div className="mt-10 grid gap-8 sm:grid-cols-3">
-              {[
-                {
-                  step: '1',
-                  title: 'Create your community',
-                  description:
-                    'Set up your HOA with a plan, branding, community settings, and your admin account.',
-                },
-                {
-                  step: '2',
-                  title: 'Invite your residents',
-                  description:
-                    'Members register with their unit and household. Approve them, or let them self-register.',
-                },
-                {
-                  step: '3',
-                  title: 'Start managing',
-                  description:
-                    'Post announcements, collect monthly dues, manage facilities, and resolve issues.',
-                },
-              ].map((item) => (
-                <div
-                  key={item.step}
-                  className="relative rounded-2xl border bg-card p-6"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-                    {item.step}
-                  </div>
-                  <h3 className="mt-4 font-semibold">{item.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {item.description}
-                  </p>
+        <section id="addons" className="bg-[#154c3d] text-white">
+          <div className="mx-auto max-w-6xl px-5 py-14">
+            <h2 className="tracking-tight">Optional add-ons</h2>
+            <div className="mt-8 grid gap-8 md:grid-cols-3">
+              {OPTIONAL_FEATURES.map(({ icon: Icon, title, description }) => (
+                <div key={title} className="border-t border-white/25 pt-6">
+                  <Icon aria-hidden="true" className="mb-4 size-6 text-[#ffe0ac]" />
+                  <h3 className="text-lg font-semibold">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/85">{description}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* ===================== PRICING ===================== */}
-        <section id="pricing" className="mx-auto w-full max-w-6xl px-4 py-16">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold tracking-tight">
-              Simple, transparent pricing
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-              Start free, scale as your community grows. Cancel anytime.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {isLoading
-              ? [0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-96 rounded-2xl" />
-                ))
-              : (plans ?? []).map((plan, index) => (
-                  <PlanCard
-                    key={plan.id}
-                    plan={plan}
-                    highlighted={index === Math.floor((plans?.length ?? 0) / 2)}
-                  />
-                ))}
-          </div>
-        </section>
-
-        {/* ===================== FINAL CTA ===================== */}
-        <section className="border-t bg-muted/40">
-          <div className="mx-auto w-full max-w-6xl px-4 py-16 text-center">
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Ready to bring your community online?
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-              Set up your HOA in minutes. No technical skills needed.
-            </p>
-            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button size="lg" onClick={() => navigate('/get-started')}>
-                Get started free
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
+        <section id="pricing" className="mx-auto max-w-6xl px-5 py-16">
+          <h2 className="tracking-tight">Plans and pricing</h2>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite" aria-busy={isLoading}>
+            {isLoading ? (
+              <Skeleton className="col-span-full h-64 rounded-2xl" />
+            ) : isError || !plans?.length ? (
+              <div className="col-span-full">
+                <p className="mb-4 text-muted-foreground">
+                  {isError ? 'We couldn’t load the plans.' : 'No plans are listed right now.'}
+                </p>
+                <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
+              </div>
+            ) : (
+              plans.map((plan) => <PlanCard key={plan.id} plan={plan} />)
+            )}
           </div>
         </section>
       </main>
