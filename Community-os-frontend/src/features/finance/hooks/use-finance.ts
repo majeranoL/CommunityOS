@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/components/ui/sonner'
 import { apiErrorMessage } from '@/lib/api'
 import type { ListQuery } from '@/types/api'
+import { householdKeys } from '@/features/households/hooks/use-households'
 import {
   assessmentsService,
   billingPeriodsService,
@@ -299,8 +300,9 @@ export function useCreatePayment(onSuccess?: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreatePaymentInput) => paymentsService.create(input),
-    onSuccess: () => {
+    onSuccess: (_result, input) => {
       invalidatePayments(queryClient)
+      if (input.applyCredit) invalidateCredits(queryClient)
       onSuccess?.()
     },
     onError: (error) => toast.error(apiErrorMessage(error, 'Failed to record payment.')),
@@ -340,7 +342,7 @@ function invalidateCredits(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['finance', 'assessments'] })
   queryClient.invalidateQueries({ queryKey: ['finance', 'dues-tracker'] })
   queryClient.invalidateQueries({
-    queryKey: ['households', 'my-household'],
+    queryKey: householdKeys.me,
   })
 }
 
