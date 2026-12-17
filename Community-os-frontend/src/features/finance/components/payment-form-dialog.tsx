@@ -45,6 +45,7 @@ import {
   useChargeTypes,
   useFinanceResidentOptions,
   useHouseholdCredits,
+  useMyHouseholdCredits,
 } from '@/features/finance/hooks/use-finance'
 import {
   paymentSchema,
@@ -53,6 +54,7 @@ import {
 } from '@/features/finance/validation/finance'
 import type {
   CreatePaymentInput,
+  HouseholdCreditApplyInput,
   Payment,
   PaymentMethod,
 } from '@/features/finance/types/finance'
@@ -83,6 +85,13 @@ interface PayableItem {
   id: string
   label: string
   amount: number
+}
+
+interface PendingPayment {
+  input: CreatePaymentInput
+  itemLabels: string[]
+  creditAmount?: number
+  creditSettlement?: HouseholdCreditApplyInput
 }
 
 const PAYABLE_STATUSES = new Set(['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'])
@@ -126,7 +135,6 @@ function PaymentFormDialogContent({
   const creditsEnabled = useIsFeatureEnabled('household-credit')
   const canViewCredits = useHasPermission(PERMISSIONS.creditView)
   const canViewOwnCredits = useHasPermission(PERMISSIONS.creditViewOwn)
-  const canViewCreditsAny = canViewCredits || canViewOwnCredits
   const [applyCredit, setApplyCredit] = useState(!isEdit)
 
   const initialHouseholdId =
@@ -153,9 +161,7 @@ function PaymentFormDialogContent({
   })
   const [uploading, setUploading] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [pending, setPending] = useState<{ input: CreatePaymentInput } | null>(
-    null,
-  )
+  const [pending, setPending] = useState<PendingPayment | null>(null)
   const [receiptId, setReceiptId] = useState<string | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [proof, setProof] = useState<{
@@ -203,6 +209,7 @@ function PaymentFormDialogContent({
   })
 
   const selectedMethod = form.watch('method')
+  const advanceMonths = form.watch('advanceMonths')
 
   const showTransferInstructions =
     selectedMethod === 'GCASH' ||
@@ -270,18 +277,27 @@ function PaymentFormDialogContent({
   const selectedItems = items.filter((item) => selected.has(item.key))
   const totalAmount = selectedItems.reduce((sum, item) => sum + item.amount, 0)
 
-  const { data: householdCredits } = useHouseholdCredits(
-    { householdId: householdId ?? undefined },
-    { enabled: creditsEnabled && canViewCreditsAny && !isEdit && Boolean(householdId) },
-  )
-  const availableCredit = (householdCredits ?? []).reduce(
-    (sum, credit) =>
-      Number(credit.balance) > 0 ? sum + Number(credit.balance) : sum,
-    0,
-  )
+  const canReadOwnCredits =
+    canViewOwnCredits && selfPay != null && selfPay.householdId === householdId
   const canUseCredit =
     creditsEnabled && !isEdit && Boolean(householdId) &&
+    (canReadOwnCredits || canViewCredits) && !advanceMonths &&
     selectedItems.every((item) => item.kind === 'assessment')
+  const readOwnCredits = canUseCredit && canReadOwnCredits
+  const ownCredits = useMyHouseholdCredits({ enabled: readOwnCredits })
+  const officerCredits = useHouseholdCredits(
+    { householdId: householdId ?? undefined },
+    { enabled: canUseCredit && !readOwnCredits && canViewCredits },
+  )
+  const creditQuery = readOwnCredits ? ownCredits : officerCredits
+  const creditLoading = canUseCredit && (creditQuery.isPending || creditQuery.isFetching)
+  const creditError = canUseCredit && creditQuery.isError
+  const waitingForCredit = applyCredit && selectedItems.length > 0 &&
+    (creditLoading || creditError)
+  const creditRecords = readOwnCredits ? ownCredits.data?.credits : officerCredits.data
+  const availableCredit = (creditRecords ?? [])
+    .filter((credit) => credit.householdId === householdId)
+    .reduce((sum, credit) => sum + Math.max(0, Number(credit.balance)), 0)
   const effectiveApplyCredit = canUseCredit && applyCredit
   const creditApplied = effectiveApplyCredit
     ? Math.min(availableCredit, totalAmount)
@@ -328,7 +344,7 @@ function PaymentFormDialogContent({
   }
 
   const handleSubmit = (values: PaymentFormValues) => {
-    if (settleByCredit) return
+    if (settleByCredit || waitingForCredit) return
     const assessments = selectedItems
       .filter((item) => item.kind === 'assessment')
       .map((item) => ({ assessmentId: item.id, amount: item.amount }))
@@ -349,19 +365,26 @@ function PaymentFormDialogContent({
       proofFileId: values.proofFileId || undefined,
       proofUrl: values.proofUrl || undefined,
       advanceMonths: values.advanceMonths || undefined,
-      applyCredit: effectiveApplyCredit || undefined,
+      applyCredit: creditApplied > 0 || undefined,
     }
 
-    setPending({ input })
+    setPending({
+      input,
+      itemLabels: selectedItems.map((item) => item.label),
+      creditAmount: effectiveApplyCredit ? creditApplied : undefined,
+    })
     setConfirmOpen(true)
   }
 
   const handleSettleSubmit = () => {
-    if (!householdId) return
+    if (!householdId || !settleByCredit || waitingForCredit) return
     const assessments = selectedItems
       .filter((item) => item.kind === 'assessment')
       .map((item) => ({ assessmentId: item.id, amount: item.amount }))
     setPending({
+      itemLabels: selectedItems.map((item) => item.label),
+      creditAmount: creditApplied,
+      creditSettlement: { householdId, allocations: assessments },
       input: {
         residentId: form.getValues('residentId'),
         amount: totalAmount,
@@ -377,22 +400,27 @@ function PaymentFormDialogContent({
 
   const confirmSave = () => {
     if (!pending) return
-    if (settleByCredit) {
+    if (pending.creditAmount !== undefined && (
+      waitingForCredit || pending.creditAmount !== creditApplied
+    )) {
+      setConfirmOpen(false)
+      toast.error('Check the household credit and review the amount again.')
+      return
+    }
+    if (pending.creditSettlement) {
       applyCreditMutation.mutate(
+        pending.creditSettlement,
         {
-          householdId: householdId as string,
-          allocations: selectedItems.map((item) => ({
-            assessmentId: item.id,
-            amount: item.amount,
-          })),
-        },
-        {
-          onSuccess: () => {
+          onSuccess: ({ totalApplied }) => {
             setConfirmOpen(false)
             onOpenChange(false)
-            toast.success(
-              'Household credit was applied to the selected items.',
-            )
+            if (Number(totalApplied) + 0.005 < pending.input.amount) {
+              toast.warning(
+                `${formatCurrency(totalApplied)} in credit applied. Check your remaining balance.`,
+              )
+            } else {
+              toast.success('Household credit was applied to the selected items.')
+            }
           },
         },
       )
@@ -427,7 +455,8 @@ function PaymentFormDialogContent({
     }
   }
 
-  const isSubmitting = createPayment.isPending || updatePayment.isPending
+  const isSubmitting =
+    createPayment.isPending || updatePayment.isPending || applyCreditMutation.isPending
 
   return (
     <>
@@ -596,16 +625,30 @@ function PaymentFormDialogContent({
                             setApplyCredit(checked === true)
                           }
                         />
-                        Apply household credit (
-                        {formatCurrency(availableCredit)} available)
+                        Apply household credit
+                        {!creditLoading && !creditError
+                          ? ` (${formatCurrency(availableCredit)} available)`
+                          : null}
                       </label>
-                    ) : (
+                    ) : selectedItems.some((item) => item.kind === 'billing-period') || advanceMonths ? (
                       <p className="text-xs text-muted-foreground">
                         Household credit can&apos;t be applied while an advance
                         billing period is selected.
                       </p>
-                    )}
-                    {creditApplied > 0 ? (
+                    ) : null}
+                    {creditLoading ? (
+                      <p role="status" className="text-xs text-muted-foreground">
+                        Checking household credit…
+                      </p>
+                    ) : creditError ? (
+                      <div className="flex items-center gap-2 text-sm" role="alert">
+                        <span>Couldn&apos;t check household credit.</span>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void creditQuery.refetch()}>
+                          Retry
+                        </Button>
+                      </div>
+                    ) : null}
+                    {!creditLoading && !creditError && creditApplied > 0 ? (
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">
                           Credit applied
@@ -615,7 +658,7 @@ function PaymentFormDialogContent({
                         </span>
                       </div>
                     ) : null}
-                    {creditApplied > 0 ? (
+                    {!creditLoading && !creditError && creditApplied > 0 ? (
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">
                           Net to pay
@@ -625,7 +668,7 @@ function PaymentFormDialogContent({
                         </span>
                       </div>
                     ) : null}
-                    {settleByCredit ? (
+                    {settleByCredit && !waitingForCredit ? (
                       <p className="text-xs text-muted-foreground">
                         The full amount is covered by household credit.
                       </p>
@@ -768,6 +811,7 @@ function PaymentFormDialogContent({
                   createPayment.isPending ||
                   updatePayment.isPending ||
                   applyCreditMutation.isPending ||
+                  waitingForCredit ||
                   uploading
                 }
               >
@@ -796,21 +840,29 @@ function PaymentFormDialogContent({
         description={
           isEdit
             ? 'Review the details before saving. Allocated items can only change while the payment is pending verification.'
-            : 'Review the payment details before recording. This payment will wait for verification.'
+            : pending?.creditSettlement
+              ? 'Review the dues covered by household credit before applying it.'
+              : 'Review the payment details before recording. This payment will wait for verification.'
         }
         loading={isSubmitting}
-        confirmLabel={isEdit ? 'Save changes' : 'Record payment'}
+        confirmLabel={isEdit ? 'Save changes' : pending?.creditSettlement ? 'Apply household credit' : 'Record payment'}
         onConfirm={confirmSave}
         rows={[
           {
             label: 'Resident',
             value: residentLabel || pending?.input.residentId || '—',
           },
-          { label: 'Amount', value: formatCurrency(pending?.input.amount) },
+          {
+            label: 'Amount to pay',
+            value: formatCurrency(pending?.creditSettlement ? 0 : pending?.input.amount),
+          },
           {
             label: 'Settlement',
-            value: settleByCredit ? 'Household credit (full)' : 'Payment',
+            value: pending?.creditSettlement ? 'Household credit (full)' : 'Payment',
           },
+          ...(pending?.creditAmount
+            ? [{ label: 'Household credit applied', value: formatCurrency(pending.creditAmount) }]
+            : []),
           {
             label: 'Method',
             value: pending?.input.method
@@ -826,8 +878,8 @@ function PaymentFormDialogContent({
           {
             label: 'Covers',
             value:
-              selectedItems.length > 0
-                ? selectedItems.map((item) => item.label).join(' · ')
+              pending?.itemLabels.length
+                ? pending.itemLabels.join(' · ')
                 : 'No items allocated (unallocated payment)',
           },
           {
@@ -837,7 +889,7 @@ function PaymentFormDialogContent({
                 .filter(Boolean)
                 .join(' · ') || '—',
           },
-          { label: 'Proof', value: proof ? 'Attached' : 'None' },
+          { label: 'Proof', value: pending?.input.proofFileId ? 'Attached' : 'None' },
         ]}
       />
 
