@@ -66,7 +66,10 @@ describe('Single HOA boundaries (e2e)', () => {
         .set(headers)
         .send({ enabled })
         .expect(200);
-      await agent.get('/api/pets').set(headers).expect(enabled ? 200 : 403);
+      await agent
+        .get('/api/pets')
+        .set(headers)
+        .expect(enabled ? 200 : 403);
     }
   });
 });
