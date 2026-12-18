@@ -415,6 +415,53 @@ export class FeaturesService {
   // Standard Feature Auto-Enable
   // ==========================================
 
+  // Called only inside the locked, first-install transaction, after core features
+  // have been assigned. Invalid or stale choices roll back the entire setup.
+  async enableDuringSetup(
+    communityId: string,
+    actorId: string,
+    codes: string[],
+    db: Prisma.TransactionClient,
+  ) {
+    const features = await db.feature.findMany({
+      where: { code: { in: codes }, type: 'OPTIONAL', isActive: true },
+      select: { id: true, code: true, dependencies: true },
+    });
+    if (features.length !== codes.length) {
+      throw new BadRequestException('Select only available optional modules.');
+    }
+    const core = await db.communityFeature.findMany({
+      where: { communityId, enabled: true, feature: { isActive: true } },
+      select: { feature: { select: { code: true } } },
+    });
+    const enabled = new Set([...core.map((r) => r.feature.code), ...codes]);
+    if (
+      features.some((f) => f.dependencies.some((code) => !enabled.has(code)))
+    ) {
+      throw new BadRequestException(
+        'Select all dependencies of your chosen modules.',
+      );
+    }
+    await db.communityFeature.createMany({
+      data: features.map((f) => ({
+        communityId,
+        featureId: f.id,
+        enabled: true,
+        enabledBy: actorId,
+        enabledAt: new Date(),
+        config: BUILTIN_FEATURE_CONFIGS[f.code],
+      })),
+    });
+    await db.featureAuditLog.createMany({
+      data: features.map((f) => ({
+        communityId,
+        featureId: f.id,
+        actorId,
+        action: FeatureAuditAction.ASSIGNED,
+      })),
+    });
+  }
+
   async assignStandardFeaturesToCommunity(
     communityId: string,
     db: Prisma.TransactionClient = this.prisma,

@@ -22,7 +22,11 @@ import { FeaturesService } from '../features/features.service';
 
 import { MEMBER_PERMISSIONS, permissions } from '../../../prisma/permissions';
 
-import { BrandingDto, brandingFields, brandingSelect } from './dto/branding.dto';
+import {
+  BrandingDto,
+  brandingFields,
+  brandingSelect,
+} from './dto/branding.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { CommunityQueryDto } from './dto/community-query.dto';
 import { ProvisionCommunityDto } from './dto/provision-community.dto';
@@ -335,7 +339,8 @@ export class CommunitiesService {
 
   async getBranding(communityId: string) {
     const data = await this.prisma.community.findFirst({
-      where: { id: communityId, deletedAt: null }, select: brandingSelect,
+      where: { id: communityId, deletedAt: null },
+      select: brandingSelect,
     });
     if (!data) throw new NotFoundException('Community not found.');
     return { success: true, message: 'Branding retrieved successfully.', data };
@@ -344,7 +349,9 @@ export class CommunitiesService {
   async updateBranding(communityId: string, dto: BrandingDto) {
     await this.getBranding(communityId);
     const data = await this.prisma.community.update({
-      where: { id: communityId }, data: brandingFields(dto), select: brandingSelect,
+      where: { id: communityId },
+      data: brandingFields(dto),
+      select: brandingSelect,
     });
     return { success: true, message: 'Branding updated successfully.', data };
   }
@@ -424,7 +431,10 @@ export class CommunitiesService {
           email: dto.email?.trim().toLowerCase(),
           contactNumber: dto.contactNumber?.trim(),
           address: dto.address?.trim(),
-          logoUrl: dto.logoUrl?.trim(),
+          ...brandingFields({
+            ...dto.branding,
+            logoUrl: dto.branding?.logoUrl ?? dto.logoUrl,
+          }),
 
           status: CommunityStatus.ACTIVE,
         },
@@ -644,6 +654,14 @@ export class CommunitiesService {
         community.id,
         tx,
       );
+      if (dto.optionalModuleCodes?.length) {
+        await this.featuresService.enableDuringSetup(
+          community.id,
+          user.id,
+          dto.optionalModuleCodes,
+          tx,
+        );
+      }
       return { community, user };
     });
 

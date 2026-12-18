@@ -11,7 +11,7 @@ import { CommunityStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 import { CommunitiesService } from '../communities/communities.service';
-import { brandingSelect } from '../communities/dto/branding.dto';
+import { brandingSelect, publicAsset } from '../communities/dto/branding.dto';
 import { AuthService } from '../auth/auth.service';
 
 import { PublicCommunitiesQueryDto } from './dto/public-communities-query.dto';
@@ -28,9 +28,19 @@ export class PublicService {
 
   async branding() {
     const data = await this.prisma.community.findFirst({
-      where: { deletedAt: null, status: CommunityStatus.ACTIVE }, select: brandingSelect,
+      where: { deletedAt: null, status: CommunityStatus.ACTIVE },
+      select: brandingSelect,
     });
-    return { success: true, data };
+    return {
+      success: true,
+      data: data
+        ? {
+            ...data,
+            logoUrl: publicAsset(data.logoUrl),
+            faviconUrl: publicAsset(data.faviconUrl),
+          }
+        : null,
+    };
   }
 
   async findCommunities(query: PublicCommunitiesQueryDto) {
@@ -121,7 +131,7 @@ export class PublicService {
           primaryColor: community.primaryColor,
           accentColor: community.accentColor,
           sidebarColor: community.sidebarColor,
-          logoUrl,
+          logoUrl: publicAsset(logoUrl),
         },
         registrationOpen: await this.isRegistrationOpen(id),
       },
@@ -145,22 +155,52 @@ export class PublicService {
   // HOA Signup (provision community + owner session)
   // ==========================================
 
-  async signup(dto: HoaSignupDto, ipAddress?: string, userAgent?: string) {
-    const { setupKey, ...input } = dto;
-    const expected = process.env.HOA_SETUP_KEY;
+  private setupSecret() {
+    const key = process.env.HOA_SETUP_KEY;
+    return key && key.length >= 32 && key.length <= 256 ? key : null;
+  }
+
+  async setupStatus() {
+    // Count archived/inactive HOAs too: an existing installation is never
+    // available for takeover, even if it has no publicly visible branding.
+    const installed = (await this.prisma.community.count()) !== 0;
+    const state = installed
+      ? 'installed'
+      : this.setupSecret()
+        ? 'ready'
+        : 'disabled';
+    return { success: true, data: { state } };
+  }
+
+  private async assertSetupKey(input: string) {
+    const key = this.setupSecret();
     const digest = (value: string) =>
       createHash('sha256').update(value).digest();
     if (
-      !expected ||
-      expected.length < 32 ||
-      !setupKey ||
-      !timingSafeEqual(digest(expected), digest(setupKey)) ||
-      (await this.prisma.community.count()) > 0
+      !key ||
+      !input ||
+      !timingSafeEqual(digest(key), digest(input)) ||
+      (await this.prisma.community.count()) !== 0
     ) {
       throw new ForbiddenException(
         'HOA setup is unavailable or the setup key is invalid.',
       );
     }
+  }
+
+  async verifyKey(input: string) {
+    await this.assertSetupKey(input);
+    const modules = await this.prisma.feature.findMany({
+      where: { type: 'OPTIONAL', isActive: true },
+      select: { code: true, name: true, description: true, dependencies: true },
+      orderBy: { name: 'asc' },
+    });
+    return { success: true, data: { modules } };
+  }
+
+  async signup(dto: HoaSignupDto, ipAddress?: string, userAgent?: string) {
+    const { setupKey, ...input } = dto;
+    await this.assertSetupKey(setupKey);
     const loginEmail = dto.email.trim().toLowerCase();
     const ownerPassword = dto.owner.password;
 

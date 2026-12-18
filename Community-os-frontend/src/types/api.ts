@@ -108,6 +108,8 @@ export interface ListQuery {
 // ==============================================
 
 export interface HoaSignupInput {
+  branding?: import('@/features/branding/types/branding').BrandingUpdateInput
+  optionalModuleCodes?: string[]
   setupKey: string
   displayName: string
   description?: string

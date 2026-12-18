@@ -11,7 +11,7 @@ Use Node.js 22, npm and PostgreSQL 16. Install dependencies separately in the ba
 1. Create a dedicated empty PostgreSQL database for this HOA. Copy `Community-os-backend/.env.example` to `Community-os-backend/.env`. Set `DATABASE_URL` and generate separate random values for `JWT_SECRET`, `REFRESH_SECRET` and `HOA_SETUP_KEY`. Run the command below once per value. Leave `SEED_DB=false`. Configure SMTP for resident verification and password resets.
 2. Start the API using the backend commands below.
 3. In another terminal, start the frontend using the frontend commands below.
-4. Open [first-time setup](http://localhost:5173/get-started). Enter the server's setup key, HOA details and owner credentials. The first account receives the President role. Its login is the community email entered during setup.
+4. Open [CommunityOS](http://localhost:5173). A new installation opens the six-step wizard: verify the server key, enter HOA information, choose site branding and optional modules, create the President account, and review before launching. The HOA email is the President’s sign-in. The direct [setup link](http://localhost:5173/get-started) works too; it is disabled for existing installations.
 5. Remove `HOA_SETUP_KEY` from the backend environment and restart the API. Residents use [registration](http://localhost:5173/register). They do not need the setup key.
 
 Generate a secret
@@ -41,6 +41,14 @@ npm run dev
 The development server proxies `/api` to port 3000. In production serve the frontend and API over HTTPS, route `/api` to the backend, set `COOKIE_SECURE=true` and configure `APP_URL` and `CORS_ORIGINS` for your own host. Keep credentials on the server.
 
 **Never use the demo seed on a real HOA database.** It clears existing data and uploads and creates predictable demo credentials. Docker's seed option runs on every start while enabled.
+
+## Customize your installation
+
+Use **Settings → Branding** (requires `community.branding`) to change the website name, description, logo, favicon and colors without editing the code. The legal HOA name is independent from the website name. Login, registration, page titles, the main public site, email templates and receipts use the installation’s identity; the signed-in site also supports its existing sidebar colors. Empty fields restore defaults. Public images can be hosted via HTTPS or at a static site path such as `/village-logo.png`. A private upload is not published by changing the logo. This release uses image URLs; it does not expose a public file upload service.
+
+The setup wizard requires a reachable, migrated database and a 32–256 character `HOA_SETUP_KEY` before it reveals setup options. No draft is stored in the browser between visits. The server rechecks the key on submission and creates the HOA, optional modules and President in one transaction. Any existing HOA, including an archived one, prevents another setup. The wizard does not reset an installation. When running behind a proxy, keep `APP_URL` and `CORS_ORIGINS` aligned with the actual public frontend origin so the President session can refresh.
+
+For the current roadmap, verification results and the next phase see [PROGRESS.md](PROGRESS.md).
 
 ## Manage access
 

@@ -1,6 +1,16 @@
+import { BrandingDto, IMAGE } from '../../communities/dto/branding.dto';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_RULE,
+} from '../../../common/utils/password';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsDefined,
   IsEmail,
+  Matches,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -62,17 +72,21 @@ export class HoaSignupOwnerDto {
   @IsString()
   address?: string;
 
-  @IsOptional()
   @IsString()
-  password?: string;
+  @MinLength(PASSWORD_MIN_LENGTH)
+  @Matches(PASSWORD_RULE)
+  @MaxLength(72)
+  password!: string;
 }
 
-export class HoaSignupDto {
+export class SetupKeyDto {
   @IsString()
   @MinLength(32)
   @MaxLength(256)
   setupKey!: string;
+}
 
+export class HoaSignupDto extends SetupKeyDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
@@ -103,9 +117,25 @@ export class HoaSignupDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2048)
+  @Matches(IMAGE)
   logoUrl?: string;
 
+  @IsOptional()
   @ValidateNested()
+  @Type(() => BrandingDto)
+  branding?: BrandingDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  optionalModuleCodes?: string[];
+
+  @ValidateNested()
+  @IsDefined()
   @Type(() => HoaSignupOwnerDto)
   owner!: HoaSignupOwnerDto;
 }

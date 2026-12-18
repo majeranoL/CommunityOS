@@ -1,3 +1,5 @@
+import { Navigate } from 'react-router-dom'
+import { useInstallState } from '@/features/get-started/hooks/use-install-state'
 import type { CSSProperties } from 'react'
 import { SiteMark, useSiteIdentity, useSiteName } from '@/features/branding/site-identity'
 import { Link, useNavigate } from 'react-router-dom'
@@ -171,7 +173,9 @@ export default function LandingPage() {
 
   const site = useSiteIdentity()
   const siteName = useSiteName()
+  const { data: installState } = useInstallState()
   usePageTitle('HOA management')
+  if (!isAuthenticated && (installState === 'ready' || installState === 'disabled')) return <Navigate to="/get-started" replace />
 
   return (
     <div style={{ '--primary': site?.primaryColor || undefined, '--accent': site?.accentColor || undefined } as CSSProperties} className="flex min-h-screen flex-col bg-background text-foreground
