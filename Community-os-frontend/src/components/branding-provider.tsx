@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { useBranding } from '@/features/branding/hooks/use-branding'
-import { useAuthStore } from '@/store/auth-store'
+import { usePublicBranding } from '@/features/branding/hooks/use-branding'
+import { DEFAULT_DESCRIPTION, SiteIdentity, publicImage } from '@/features/branding/site-identity'
 
 function hexToOklch(hex: string): string | null {
-  if (!hex || !hex.startsWith('#')) return null
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return null
   const r = parseInt(hex.slice(1, 3), 16) / 255
   const g = parseInt(hex.slice(3, 5), 16) / 255
   const b = parseInt(hex.slice(5, 7), 16) / 255
@@ -94,31 +94,22 @@ function removeBrandingStyle() {
 }
 
 export function BrandingProvider({ children }: { children: React.ReactNode }) {
-  const status = useAuthStore((state) => state.status)
-  const { data: branding } = useBranding(status === 'authenticated')
+  const { data } = usePublicBranding()
+  const branding = data ?? null
 
   useEffect(() => {
-    if (status !== 'authenticated' || !branding) return
-
-    const hasCustomColors = branding.primaryColor || branding.accentColor || branding.sidebarColor
-    if (hasCustomColors) {
-      injectBrandingStyle(branding)
-    } else {
-      removeBrandingStyle()
+    if (branding) injectBrandingStyle(branding)
+    else removeBrandingStyle()
+    const icon = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
+    if (icon) {
+      icon.href = publicImage(branding?.faviconUrl) || '/favicon.svg'
+      if (branding?.faviconUrl) icon.removeAttribute('type')
+      else icon.type = 'image/svg+xml'
     }
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (meta) meta.content = branding?.siteDescription || DEFAULT_DESCRIPTION
+    return removeBrandingStyle
+  }, [branding])
 
-    if (branding.faviconUrl) {
-      let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement
-      if (!link) {
-        link = document.createElement('link')
-        link.rel = 'icon'
-        document.head.appendChild(link)
-      }
-      link.href = branding.faviconUrl
-    }
-
-    return () => removeBrandingStyle()
-  }, [status, branding])
-
-  return <>{children}</>
+  return <SiteIdentity.Provider value={branding}>{children}</SiteIdentity.Provider>
 }

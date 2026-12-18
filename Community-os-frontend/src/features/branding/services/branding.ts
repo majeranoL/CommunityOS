@@ -4,7 +4,11 @@ import type { BrandingData, BrandingUpdateInput } from '@/features/branding/type
 
 export const brandingService = {
   async get(): Promise<BrandingData> {
-    const { data } = await api.get<ApiEnvelope<BrandingData>>('/communities/me/branding')
+    const {data} = await api.get<ApiEnvelope<BrandingData>>('/communities/me/branding')
+    return data.data
+  },
+  async publicIdentity(): Promise<BrandingData | null> {
+    const { data } = await api.get<ApiEnvelope<BrandingData | null>>('/public/branding')
     return data.data
   },
 

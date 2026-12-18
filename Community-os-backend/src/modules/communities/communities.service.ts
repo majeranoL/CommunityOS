@@ -22,6 +22,11 @@ import { FeaturesService } from '../features/features.service';
 
 import { MEMBER_PERMISSIONS, permissions } from '../../../prisma/permissions';
 
+import {
+  BrandingDto,
+  brandingFields,
+  brandingSelect,
+} from './dto/branding.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { CommunityQueryDto } from './dto/community-query.dto';
 import { ProvisionCommunityDto } from './dto/provision-community.dto';
@@ -333,91 +338,22 @@ export class CommunitiesService {
   // ==========================================
 
   async getBranding(communityId: string) {
-    const community = await this.prisma.community.findFirst({
+    const data = await this.prisma.community.findFirst({
       where: { id: communityId, deletedAt: null },
-      select: {
-        id: true,
-        displayName: true,
-        logoUrl: true,
-        primaryColor: true,
-        accentColor: true,
-        sidebarColor: true,
-        faviconUrl: true,
-      },
+      select: brandingSelect,
     });
-
-    if (!community) {
-      throw new NotFoundException('Community not found.');
-    }
-
-    return {
-      success: true,
-      message: 'Branding retrieved successfully.',
-      data: {
-        displayName: community.displayName,
-        logoUrl: community.logoUrl,
-        primaryColor: community.primaryColor,
-        accentColor: community.accentColor,
-        sidebarColor: community.sidebarColor,
-        faviconUrl: community.faviconUrl,
-      },
-    };
+    if (!data) throw new NotFoundException('Community not found.');
+    return { success: true, message: 'Branding retrieved successfully.', data };
   }
 
-  // ==========================================
-  // Update Community Branding
-  // ==========================================
-
-  async updateBranding(
-    communityId: string,
-    dto: {
-      primaryColor?: string;
-      accentColor?: string;
-      sidebarColor?: string;
-      faviconUrl?: string;
-      logoUrl?: string;
-    },
-  ) {
-    const community = await this.prisma.community.findFirst({
-      where: { id: communityId, deletedAt: null },
-    });
-
-    if (!community) {
-      throw new NotFoundException('Community not found.');
-    }
-
-    const updated = await this.prisma.community.update({
+  async updateBranding(communityId: string, dto: BrandingDto) {
+    await this.getBranding(communityId);
+    const data = await this.prisma.community.update({
       where: { id: communityId },
-      data: {
-        ...(dto.primaryColor !== undefined && {
-          primaryColor: dto.primaryColor || null,
-        }),
-        ...(dto.accentColor !== undefined && {
-          accentColor: dto.accentColor || null,
-        }),
-        ...(dto.sidebarColor !== undefined && {
-          sidebarColor: dto.sidebarColor || null,
-        }),
-        ...(dto.faviconUrl !== undefined && {
-          faviconUrl: dto.faviconUrl || null,
-        }),
-        ...(dto.logoUrl !== undefined && { logoUrl: dto.logoUrl || null }),
-      },
-      select: {
-        displayName: true,
-        logoUrl: true,
-        primaryColor: true,
-        accentColor: true,
-        sidebarColor: true,
-        faviconUrl: true,
-      },
+      data: brandingFields(dto),
+      select: brandingSelect,
     });
-
-    return {
-      success: true,
-      message: 'Branding updated successfully.',
-      data: updated,
-    };
+    return { success: true, message: 'Branding updated successfully.', data };
   }
 
   async provision(dto: ProvisionCommunityDto, requireUnit = false) {
@@ -495,7 +431,10 @@ export class CommunitiesService {
           email: dto.email?.trim().toLowerCase(),
           contactNumber: dto.contactNumber?.trim(),
           address: dto.address?.trim(),
-          logoUrl: dto.logoUrl?.trim(),
+          ...brandingFields({
+            ...dto.branding,
+            logoUrl: dto.branding?.logoUrl ?? dto.logoUrl,
+          }),
 
           status: CommunityStatus.ACTIVE,
         },
@@ -715,6 +654,14 @@ export class CommunitiesService {
         community.id,
         tx,
       );
+      if (dto.optionalModuleCodes?.length) {
+        await this.featuresService.enableDuringSetup(
+          community.id,
+          user.id,
+          dto.optionalModuleCodes,
+          tx,
+        );
+      }
       return { community, user };
     });
 

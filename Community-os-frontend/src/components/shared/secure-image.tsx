@@ -13,7 +13,7 @@ export function useSecureImageUrl(src?: string | null) {
   const [resolved, setResolved] = useState<string | undefined>(undefined)
 
   useEffect(() => {
-    if (!src || !src.startsWith('/')) return
+    if (!src || !src.startsWith('/api/uploads/')) return
 
     const uploadId = src.split('/').pop()
     if (!uploadId) return
@@ -38,7 +38,7 @@ export function useSecureImageUrl(src?: string | null) {
     }
   }, [src])
 
-  if (!src || !src.startsWith('/')) return src || undefined
+  if (!src || !src.startsWith('/api/uploads/')) return src || undefined
   return resolved
 }
 

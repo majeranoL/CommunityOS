@@ -13,6 +13,7 @@ import {
 
 import { CommunitiesService } from './communities.service';
 
+import { BrandingDto } from './dto/branding.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { CommunityQueryDto } from './dto/community-query.dto';
 
@@ -76,17 +77,7 @@ export class CommunitiesController {
 
   @Patch('me/branding')
   @Permissions('community.branding')
-  updateBranding(
-    @Request() req: any,
-    @Body()
-    dto: {
-      primaryColor?: string;
-      accentColor?: string;
-      sidebarColor?: string;
-      faviconUrl?: string;
-      logoUrl?: string;
-    },
-  ) {
+  updateBranding(@Request() req: any, @Body() dto: BrandingDto) {
     return this.communitiesService.updateBranding(req.user.community.id, dto);
   }
 }

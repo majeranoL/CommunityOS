@@ -1,3 +1,4 @@
+import { SiteMark, useSiteName } from '@/features/branding/site-identity'
 import { useEnabledFeatures } from '@/features/features/hooks/use-enabled-features'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
@@ -5,14 +6,15 @@ import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/store/auth-store'
 
 export function FullPageLoader() {
+  const siteName = useSiteName()
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background">
       <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
-        C
+        <SiteMark />
       </div>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading CommunityOS…
+        Loading {siteName}…
       </p>
     </div>
   )

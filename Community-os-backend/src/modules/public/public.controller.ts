@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Header,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -17,7 +19,8 @@ import { GoodStandingService } from '../good-standing/good-standing.service';
 import { setRefreshTokenCookie } from '../auth/auth-cookies';
 
 import { PublicCommunitiesQueryDto } from './dto/public-communities-query.dto';
-import { HoaSignupDto } from './dto/hoa-signup.dto';
+import { Throttle } from '@nestjs/throttler';
+import { HoaSignupDto, SetupKeyDto } from './dto/hoa-signup.dto';
 
 @Controller('public')
 export class PublicController {
@@ -31,6 +34,11 @@ export class PublicController {
     return this.goodStandingService.verifyPublic(token);
   }
 
+  @Get('branding')
+  branding() {
+    return this.publicService.branding();
+  }
+
   @Get('communities')
   findCommunities(@Query() query: PublicCommunitiesQueryDto) {
     return this.publicService.findCommunities(query);
@@ -41,7 +49,23 @@ export class PublicController {
     return this.publicService.findCommunityBySlug(slug);
   }
 
+  @Get('hoa/setup')
+  @Header('Cache-Control', 'no-store')
+  setupStatus() {
+    return this.publicService.setupStatus();
+  }
+
+  @Post('hoa/verify-key')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  verifyKey(@Body() dto: SetupKeyDto) {
+    return this.publicService.verifyKey(dto.setupKey);
+  }
+
   @Post('hoa/signup')
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   signup(
     @Request() req: any,
     @Res({ passthrough: true }) res: Response,

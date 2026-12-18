@@ -1,4 +1,6 @@
 export interface BrandingData {
+  siteName?: string | null
+  siteDescription?: string | null
   displayName: string
   logoUrl: string | null
   primaryColor: string | null
@@ -8,6 +10,8 @@ export interface BrandingData {
 }
 
 export interface BrandingUpdateInput {
+  siteName?: string
+  siteDescription?: string
   primaryColor?: string
   accentColor?: string
   sidebarColor?: string

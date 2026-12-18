@@ -1,3 +1,4 @@
+import { useSiteIdentity } from '@/features/branding/site-identity'
 import { AlertTriangle, Printer } from 'lucide-react'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ interface PaymentReceiptDialogProps {
 
 export function PaymentReceiptDialog({ paymentId, open, onOpenChange }: PaymentReceiptDialogProps) {
   const { data, isLoading } = usePaymentReceipt(paymentId)
+  const identity = useSiteIdentity()
   const payment = data?.payment ?? null
   const community = data?.community ?? null
   const resident = payment?.resident ?? null
@@ -95,6 +97,7 @@ export function PaymentReceiptDialog({ paymentId, open, onOpenChange }: PaymentR
                 ) : null}
                 <div>
                   <h2 className="text-lg font-bold">{community?.displayName ?? 'Community'}</h2>
+                  {identity?.siteName && identity.siteName !== community?.displayName ? <p className="text-xs text-muted-foreground">{identity.siteName}</p> : null}
                   {community?.address ? (
                     <p className="text-xs text-muted-foreground">{community.address}</p>
                   ) : null}

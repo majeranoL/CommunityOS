@@ -69,6 +69,8 @@ export class ProvisionOwnerDto {
 }
 
 export class ProvisionCommunityDto {
+  branding?: import('./branding.dto').BrandingDto;
+  optionalModuleCodes?: string[];
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)

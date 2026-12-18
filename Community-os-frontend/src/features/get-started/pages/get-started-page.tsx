@@ -1,428 +1,536 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { PasswordInput } from '@/components/ui/password-input'
-import { Textarea } from '@/components/ui/textarea'
-import { useSignupHoa } from '@/features/get-started/hooks/use-signup-hoa'
-import { usePageTitle } from '@/lib/use-page-title'
-import { cn } from '@/lib/utils'
+import { Label } from '@/components/ui/label'
+import { useSignupHoa } from '../hooks/use-signup-hoa'
+import { useInstallState } from '../hooks/use-install-state'
+import { verifySetupKey, type SetupModule } from '../services/get-started'
 import {
   getStartedSchema,
   type GetStartedValues,
-} from '@/features/get-started/validation/get-started'
+} from '../validation/get-started'
+import { usePageTitle } from '@/lib/use-page-title'
+import { apiErrorMessage } from '@/lib/api'
 
-const STEPS = ['Community', 'Owner information']
-
-const COMMUNITY_FIELDS: (keyof GetStartedValues)[] = [
-  'setupKey',
-  'displayName',
-  'description',
-  'email',
-  'contactNumber',
-  'address',
-  'password',
-  'confirmPassword',
-]
-
-const OWNER_FIELDS: (keyof GetStartedValues)[] = [
-  'firstName',
-  'lastName',
-  'phoneNumber',
-  'block',
-  'lot',
-  'unit',
-  'homeAddress',
-]
+type Key = keyof GetStartedValues
+const steps = [
+  {
+    name: 'Server readiness',
+    help: 'Use the installation key generated on your server. It is not your account password.',
+    fields: ['setupKey'],
+  },
+  {
+    name: 'HOA details',
+    help: 'Identify the association that will use this installation.',
+    fields: ['displayName', 'email', 'address', 'contactNumber', 'description'],
+  },
+  {
+    name: 'Appearance',
+    help: 'Choose a name and public images. Leave fields blank for the CommunityOS defaults.',
+    fields: [
+      'siteName',
+      'siteDescription',
+      'logoUrl',
+      'faviconUrl',
+      'primaryColor',
+      'accentColor',
+    ],
+  },
+  {
+    name: 'Optional modules',
+    help: 'Core features stay on. You can change these optional services in Settings later.',
+    fields: ['optionalModuleCodes'],
+  },
+  {
+    name: 'President account',
+    help: 'The President signs in with the HOA email. A household is only created if you enter home details.',
+    fields: [
+      'firstName',
+      'lastName',
+      'phoneNumber',
+      'password',
+      'confirmPassword',
+      'block',
+      'lot',
+      'unit',
+      'homeAddress',
+    ],
+  },
+  {
+    name: 'Review and launch',
+    help: 'Check these details before creating your HOA. Nothing has been saved yet.',
+    fields: [],
+  },
+] satisfies { name: string; help: string; fields: Key[] }[]
 
 export default function GetStartedPage() {
+  usePageTitle('Set up your HOA')
+  const status = useInstallState()
+  if (status.isPending || status.isError || status.data === 'disabled') {
+    return (
+      <main
+        className="mx-auto max-w-lg space-y-4 px-5 py-16"
+        aria-live="polite"
+      >
+        <h1 className="text-2xl font-semibold">Installation status</h1>
+        {status.isPending ? (
+          <p>Checking this installation…</p>
+        ) : status.isError ? (
+          <>
+            <p>
+              Could not reach the API. Check that the server is running, then
+              retry.
+            </p>
+            <Button onClick={() => void status.refetch()}>Retry</Button>
+          </>
+        ) : (
+          <>
+            <p>
+              Setup is disabled. Ask the server administrator to configure the
+              installation key and restart the API.
+            </p>
+            <Link className="underline" to="/login">
+              Go to sign in
+            </Link>
+          </>
+        )}
+      </main>
+    )
+  }
+  if (status.data === 'installed') return <Navigate to="/login" replace />
+  return <SetupWizard refreshStatus={() => void status.refetch()} />
+}
+
+function SetupWizard({ refreshStatus }: { refreshStatus: () => void }) {
   const signup = useSignupHoa()
   const [step, setStep] = useState(0)
-
-  usePageTitle('Get started')
-
+  const [modules, setModules] = useState<SetupModule[]>([])
+  const [checking, setChecking] = useState(false)
+  const [error, setError] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const busy = useRef(false)
   const form = useForm<GetStartedValues>({
     resolver: zodResolver(getStartedSchema),
+    shouldUnregister: false,
     defaultValues: {
       setupKey: '',
       displayName: '',
-      description: '',
       email: '',
-      contactNumber: '',
+      description: '',
       address: '',
+      contactNumber: '',
+      siteName: '',
+      siteDescription: '',
+      logoUrl: '',
+      faviconUrl: '',
+      primaryColor: '',
+      accentColor: '',
+      optionalModuleCodes: [],
       firstName: '',
       lastName: '',
       phoneNumber: '',
+      password: '',
+      confirmPassword: '',
       block: '',
       lot: '',
       unit: '',
       homeAddress: '',
-      password: '',
-      confirmPassword: '',
     },
   })
+  const v = useWatch({ control: form.control })
+  const selected = v.optionalModuleCodes || []
+  const last = step === steps.length - 1
+  useEffect(() => {
+    heading.current?.focus()
+  }, [step])
 
-  const next = async () => {
-    const fields = step === 0 ? COMMUNITY_FIELDS : OWNER_FIELDS
-    const valid = await form.trigger(fields)
-    if (valid) setStep((current) => Math.min(current + 1, STEPS.length - 1))
+  const advance = async () => {
+    if (busy.current || signup.isPending) return
+    busy.current = true
+    setError('')
+    try {
+      if (!(await form.trigger(steps[step].fields, { shouldFocus: true })))
+        return
+      if (step === 0) {
+        setChecking(true)
+        setModules(await verifySetupKey(form.getValues('setupKey')))
+      }
+      if (step === 3) {
+        const missing = modules
+          .filter((m) => selected.includes(m.code))
+          .flatMap((m) => m.dependencies)
+          .find(
+            (code) =>
+              modules.some((m) => m.code === code) && !selected.includes(code),
+          )
+        if (missing) {
+          setError(
+            'Also select the required module: ' +
+              (modules.find((m) => m.code === missing)?.name || missing),
+          )
+          return
+        }
+      }
+      setStep((n) => Math.min(n + 1, steps.length - 1))
+    } catch (e) {
+      setError(
+        apiErrorMessage(
+          e,
+          'Could not verify the key. Check the installation and try again.',
+        ),
+      )
+      refreshStatus()
+    } finally {
+      busy.current = false
+      setChecking(false)
+    }
   }
-
-  const back = () => setStep((current) => Math.max(current - 1, 0))
-
-  const onSubmit = (values: GetStartedValues) => {
-    signup.mutate({
-      setupKey: values.setupKey,
-      displayName: values.displayName,
-      description: values.description || undefined,
-      email: values.email,
-      contactNumber: values.contactNumber || undefined,
-      address: values.address || undefined,
-      owner: {
-        firstName: values.firstName,
-        lastName: values.lastName,
-        password: values.password,
-        phoneNumber: values.phoneNumber || undefined,
-        block: values.block || undefined,
-        lot: values.lot || undefined,
-        unit: values.unit || undefined,
-        address: values.homeAddress || undefined,
+  const launch = (event: FormEvent<HTMLFormElement>) =>
+    form.handleSubmit(
+      async (x) => {
+        if (!last || busy.current) return
+        busy.current = true
+        setError('')
+        try {
+          await signup.mutateAsync({
+            setupKey: x.setupKey,
+            displayName: x.displayName,
+            email: x.email,
+            address: x.address,
+            description: x.description || undefined,
+            contactNumber: x.contactNumber || undefined,
+            branding: {
+              siteName: x.siteName,
+              siteDescription: x.siteDescription,
+              logoUrl: x.logoUrl,
+              faviconUrl: x.faviconUrl,
+              primaryColor: x.primaryColor,
+              accentColor: x.accentColor,
+            },
+            optionalModuleCodes: x.optionalModuleCodes || [],
+            owner: {
+              firstName: x.firstName,
+              lastName: x.lastName,
+              password: x.password,
+              phoneNumber: x.phoneNumber || undefined,
+              block: x.block || undefined,
+              lot: x.lot || undefined,
+              unit: x.unit || undefined,
+              address: x.homeAddress || undefined,
+            },
+          })
+        } catch (e) {
+          setError(apiErrorMessage(e, 'Could not finish setup.'))
+          refreshStatus()
+        } finally {
+          busy.current = false
+        }
       },
-    })
+      (errors) => {
+        const next = steps.findIndex((s) => s.fields.some((k) => errors[k]))
+        if (next >= 0) setStep(next)
+        setError('Check the highlighted fields before continuing.')
+      },
+    )(event)
+
+  const field = (
+    k: Exclude<Key, 'optionalModuleCodes'>,
+    label: string,
+    auto = 'off',
+    type = 'text',
+    placeholder?: string,
+  ) => {
+    const message = form.formState.errors[k]?.message
+    return (
+      <div className="min-w-0 space-y-2" key={k}>
+        <Label htmlFor={'setup-' + k}>{label}</Label>
+        <Input
+          id={'setup-' + k}
+          type={type}
+          autoComplete={auto}
+          placeholder={placeholder}
+          {...form.register(k)}
+          aria-invalid={!!message}
+          aria-describedby={message ? 'err-' + k : undefined}
+        />
+        {message && (
+          <p id={'err-' + k} className="text-sm text-destructive" role="alert">
+            {message}
+          </p>
+        )}
+      </div>
+    )
   }
+  const pairs = [
+    ['Association', v.displayName],
+    ['Address', v.address],
+    ['Sign-in email', v.email],
+    ['President', [v.firstName, v.lastName].join(' ')],
+    ['Website', v.siteName || 'CommunityOS'],
+    ['Description', v.siteDescription || 'Default'],
+    ['Logo', v.logoUrl || 'Default'],
+    ['Favicon', v.faviconUrl || 'Default'],
+    [
+      'Colors',
+      [v.primaryColor || 'Default', v.accentColor || 'Default'].join(' / '),
+    ],
+    [
+      'Optional modules',
+      modules
+        .filter((m) => selected.includes(m.code))
+        .map((m) => m.name)
+        .join(', ') || 'None',
+    ],
+  ]
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4 py-8">
-      <div className="w-full max-w-2xl space-y-6">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
-            C
+    <main className="min-h-screen bg-muted/40 px-4 py-8 sm:py-14">
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div className="flex items-start gap-3">
+          <div className="rounded-lg bg-primary p-3 text-primary-foreground">
+            <Building2 aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Start your community</h1>
-            <p className="text-sm text-muted-foreground">
-              One-time setup for the owner of this installation.
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Installation
             </p>
+            <h1 className="text-2xl font-semibold">Set up your HOA</h1>
           </div>
         </div>
-
-        <div className="flex items-center justify-center gap-2">
-          {STEPS.map((label, index) => (
-            <div key={label} className="flex items-center gap-2">
-              <div
-                className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
-                  index <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-                )}
-              >
-                {index + 1}
-              </div>
-              <span
-                className={cn(
-                  'text-sm',
-                  index === step ? 'font-medium' : 'text-muted-foreground',
-                )}
-              >
-                {label}
-              </span>
-              {index < STEPS.length - 1 ? <div className="h-px w-8 bg-border" /> : null}
-            </div>
+        <p className="text-sm text-muted-foreground">
+          Step {step + 1} of {steps.length}
+        </p>
+        <div className="grid grid-cols-6 gap-1" aria-hidden="true">
+          {steps.map((s, i) => (
+            <div
+              key={s.name}
+              className={
+                'h-1 rounded ' + (i <= step ? 'bg-primary' : 'bg-border')
+              }
+            />
           ))}
         </div>
-
         <Card>
           <CardHeader>
-            <CardTitle>{STEPS[step]}</CardTitle>
-            <CardDescription>
-              {step === 0
-                ? 'Tell us about your community and set your sign-in details.'
-                : 'Who will manage this community and where is their home?'}
-            </CardDescription>
+            <CardTitle>
+              <h2 ref={heading} tabIndex={-1} className="outline-none">
+                {steps[step].name}
+              </h2>
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">{steps[step].help}</p>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                {step === 0 ? (
-                  <>
-                    <FormField
-                      control={form.control}
-                      name="setupKey"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Installation key</FormLabel>
-                          <FormControl>
-                            <Input type="password" autoComplete="off" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="displayName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Community name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. Sunrise Village HOA" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="description"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Description</FormLabel>
-                          <FormControl>
-                            <Textarea
-                              placeholder="A short description of your community (optional)"
-                              rows={2}
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField
-                        control={form.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Community email</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="hoa@example.com" autoComplete="email" {...field} />
-                            </FormControl>
-                            <FormDescription>This will be your sign-in email.</FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (last) void launch(e)
+                else void advance()
+              }}
+              className="space-y-5"
+            >
+              {step === 0 && (
+                <>
+                  <p className="rounded-md bg-muted p-3 text-sm">
+                    Database connected. No HOA has been configured.
+                  </p>
+                  {field('setupKey', 'Installation key', 'off', 'password')}
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  {field('displayName', 'Community name', 'organization')}
+                  {field('address', 'Community address', 'street-address')}
+                  {field(
+                    'email',
+                    'HOA email (President sign-in)',
+                    'email',
+                    'email',
+                  )}
+                  {field(
+                    'contactNumber',
+                    'Contact number (optional)',
+                    'tel',
+                    'tel',
+                  )}
+                  {field('description', 'About the association (optional)')}
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  {field(
+                    'siteName',
+                    'Website name',
+                    'off',
+                    'text',
+                    'CommunityOS',
+                  )}
+                  {field('siteDescription', 'Site description')}
+                  {field(
+                    'logoUrl',
+                    'Public logo URL or path',
+                    'off',
+                    'text',
+                    '/logo.png',
+                  )}
+                  {field(
+                    'faviconUrl',
+                    'Public favicon URL or path',
+                    'off',
+                    'text',
+                    '/favicon.svg',
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {field(
+                      'primaryColor',
+                      'Primary color',
+                      'off',
+                      'text',
+                      '#13634e',
+                    )}
+                    {field(
+                      'accentColor',
+                      'Accent color',
+                      'off',
+                      'text',
+                      '#e0efe5',
+                    )}
+                  </div>
+                </>
+              )}
+              {step === 3 && (
+                <fieldset className="space-y-2">
+                  <legend className="sr-only">Enable optional modules</legend>
+                  {!modules.length && (
+                    <p>
+                      No optional modules are available. You can continue with
+                      core services.
+                    </p>
+                  )}
+                  {modules.map((m) => (
+                    <label
+                      key={m.code}
+                      className="flex cursor-pointer items-start gap-3 rounded-md border p-3"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(m.code)}
+                        onChange={(e) =>
+                          form.setValue(
+                            'optionalModuleCodes',
+                            e.target.checked
+                              ? [...selected, m.code]
+                              : selected.filter((x) => x !== m.code),
+                          )
+                        }
+                        className="mt-1"
                       />
-                      <FormField
-                        control={form.control}
-                        name="contactNumber"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Contact number</FormLabel>
-                            <FormControl>
-                              <Input placeholder="0917 123 4567" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      <span>
+                        <span className="block font-medium">{m.name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {m.description}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {step === 4 && (
+                <>
+                  <p className="text-sm text-muted-foreground break-words">
+                    Sign-in email: {v.email}
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {field('firstName', 'First name', 'given-name')}
+                    {field('lastName', 'Last name', 'family-name')}
+                  </div>
+                  {field(
+                    'phoneNumber',
+                    'President phone (optional)',
+                    'tel',
+                    'tel',
+                  )}
+                  {field('password', 'Password', 'new-password', 'password')}
+                  {field(
+                    'confirmPassword',
+                    'Confirm password',
+                    'new-password',
+                    'password',
+                  )}
+                  <details className="rounded-lg border p-4">
+                    <summary className="cursor-pointer">
+                      Link a household (optional)
+                    </summary>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      {field('block', 'Block')}
+                      {field('lot', 'Lot')}
+                      {field('unit', 'Unit')}
+                      {field('homeAddress', 'Home address')}
                     </div>
-                    <FormField
-                      control={form.control}
-                      name="address"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Community address</FormLabel>
-                          <FormControl>
-                            <Input placeholder="123 Sampaguita St., Brgy. San Isidro, Antipolo City, Rizal" {...field} />
-                          </FormControl>
-                          <FormDescription>
-                            Full address of the association, including street, city, and province.
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField
-                        control={form.control}
-                        name="password"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Password</FormLabel>
-                            <FormControl>
-                              <PasswordInput autoComplete="new-password" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="confirmPassword"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Confirm password</FormLabel>
-                            <FormControl>
-                              <PasswordInput autoComplete="new-password" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                  </details>
+                </>
+              )}
+              {last && (
+                <dl className="divide-y">
+                  {pairs.map(([key, value]) => (
+                    <div
+                      key={key}
+                      className="grid gap-1 py-2 sm:grid-cols-[9rem_1fr]"
+                    >
+                      <dt className="text-sm text-muted-foreground">{key}</dt>
+                      <dd className="break-words text-sm font-medium">
+                        {value}
+                      </dd>
                     </div>
-
-                  </>
+                  ))}
+                </dl>
+              )}
+              {error && (
+                <p className="text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-3 border-t pt-4">
+                {step > 0 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={checking || signup.isPending}
+                    onClick={() => {
+                      setError('')
+                      setStep((n) => n - 1)
+                    }}
+                  >
+                    <ArrowLeft />
+                    Back
+                  </Button>
                 ) : (
-                  <>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField
-                        control={form.control}
-                        name="firstName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>First name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Juan" autoComplete="given-name" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="lastName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Last name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Dela Cruz" autoComplete="family-name" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField
-                        control={form.control}
-                        name="phoneNumber"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Phone number</FormLabel>
-                            <FormControl>
-                              <Input placeholder="0917 123 4567" autoComplete="tel" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="space-y-3 rounded-lg border p-4">
-                      <div className="text-sm font-medium">Home address (household)</div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                          control={form.control}
-                          name="block"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Block</FormLabel>
-                              <FormControl>
-                                <Input placeholder="e.g. 1" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="lot"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Lot</FormLabel>
-                              <FormControl>
-                                <Input placeholder="e.g. 5" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      <FormField
-                        control={form.control}
-                        name="unit"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Unit</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g. Unit 2" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="homeAddress"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Address</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g. 12 Sampaguita St." {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        A household will be created for this home and assigned to the owner.
-                      </p>
-                    </div>
-                  </>
+                  <Link to="/login" className="text-sm underline">
+                    Sign in
+                  </Link>
                 )}
-              </form>
-            </Form>
+                <Button type="submit" disabled={checking || signup.isPending}>
+                  {checking
+                    ? 'Checking…'
+                    : signup.isPending
+                      ? 'Creating…'
+                      : last
+                        ? 'Create community'
+                        : step === 0
+                          ? 'Verify key'
+                          : 'Continue'}
+                  {!last && <ArrowRight />}
+                </Button>
+              </div>
+            </form>
           </CardContent>
-          <CardFooter className="flex items-center justify-between border-t px-6 py-4">
-            {step > 0 ? (
-              <Button variant="ghost" onClick={back}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-              </Button>
-            ) : (
-              <span />
-            )}
-            {step < STEPS.length - 1 ? (
-              <Button onClick={next}>
-                Continue
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            ) : (
-              <Button onClick={form.handleSubmit(onSubmit)} disabled={signup.isPending}>
-                {signup.isPending ? 'Creating…' : 'Create community'}
-              </Button>
-            )}
-          </CardFooter>
         </Card>
-
-        <p className="text-center text-sm text-muted-foreground">
-          Already have an account?{' '}
-          <Link to="/login" className="font-medium text-primary hover:underline">
-            Sign in
-          </Link>
-        </p>
       </div>
-    </div>
+    </main>
   )
 }
