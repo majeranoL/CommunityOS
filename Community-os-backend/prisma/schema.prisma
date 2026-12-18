@@ -495,6 +495,8 @@ model Community {
   address       String?
   logoUrl       String?
 
+  siteName String? @db.VarChar(100)
+  siteDescription String? @db.VarChar(240)
   primaryColor String? @db.VarChar(20)
   accentColor  String? @db.VarChar(20)
   sidebarColor String? @db.VarChar(20)

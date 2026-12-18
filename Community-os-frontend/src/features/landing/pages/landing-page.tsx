@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { SiteMark, useSiteIdentity, useSiteName } from '@/features/branding/site-identity'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -167,10 +169,12 @@ export default function LandingPage() {
     (state) => state.status === 'authenticated',
   )
 
-  usePageTitle('CommunityOS — HOA management')
+  const site = useSiteIdentity()
+  const siteName = useSiteName()
+  usePageTitle('HOA management')
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground
+    <div style={{ '--primary': site?.primaryColor || undefined, '--accent': site?.accentColor || undefined } as CSSProperties} className="flex min-h-screen flex-col bg-background text-foreground
       [--background:#fcfaf3] [--foreground:#153f34] [--primary:#13634e] [--primary-foreground:white]
       [--muted:#dceadf] [--muted-foreground:#50665c] [--border:#d8e3da] [--ring:#21735d]
       [--accent:#e0efe5] [--accent-foreground:#154735] [--card-foreground:#153f34]
@@ -184,9 +188,9 @@ export default function LandingPage() {
         <div className="mx-auto flex h-18 w-full max-w-6xl items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-              <Building2 aria-hidden="true" className="size-5" />
+              {site?.logoUrl ? <SiteMark /> : <Building2 aria-hidden="true" className="size-5" />}
             </div>
-            <span className="text-lg font-bold tracking-tight">CommunityOS</span>
+            <span className="text-lg font-bold tracking-tight">{siteName}</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
             <a href="#features" className="hover:text-foreground">
@@ -229,14 +233,14 @@ export default function LandingPage() {
           <div>
             <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               <span className="h-px w-8 bg-current" />
-              Open source for Philippine HOAs
+              {site?.displayName || 'Open source for Philippine HOAs'}
             </p>
             <h1 className="mt-5 font-serif text-5xl leading-[1.02] tracking-[-0.045em] sm:text-7xl">
               Your HOA, <br />
               <em className="text-primary">close to home.</em>
             </h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
-              Residents can request the clubhouse or report a broken streetlight. Officers can review requests, track dues and share updates.
+              {site?.siteDescription || 'Residents can request the clubhouse or report a broken streetlight. Officers can review requests, track dues and share updates.'}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <Button size="lg" onClick={() => navigate(isAuthenticated ? '/app/dashboard' : '/register')}>
@@ -322,7 +326,7 @@ export default function LandingPage() {
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground lg:flex-row">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4" />
-            <span>CommunityOS</span>
+            <span>{siteName}</span>
           </div>
           <div className="flex items-center gap-6">
             <Link to="/login" className="hover:text-foreground">

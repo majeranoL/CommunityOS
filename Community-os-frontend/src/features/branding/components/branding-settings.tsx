@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '@/lib/api'
 import { useState } from 'react'
 import { Save, RotateCcw, Palette } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,6 +31,8 @@ interface BrandingSettingsProps {
 export function BrandingSettings({ data }: BrandingSettingsProps) {
   const queryClient = useQueryClient()
   const [colors, setColors] = useState({
+    siteName: data.siteName ?? '',
+    siteDescription: data.siteDescription ?? '',
     primaryColor: data.primaryColor ?? '',
     accentColor: data.accentColor ?? '',
     sidebarColor: data.sidebarColor ?? '',
@@ -43,16 +46,19 @@ export function BrandingSettings({ data }: BrandingSettingsProps) {
     mutationFn: () => brandingService.update(colors),
     onSuccess: (updated) => {
       queryClient.setQueryData(brandingKeys.all, updated)
+      void queryClient.invalidateQueries({queryKey: brandingKeys.public})
       setHasChanges(false)
       toast.success('Branding updated successfully.')
     },
-    onError: () => {
-      toast.error('Failed to update branding.')
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to update branding.'))
     },
   })
 
   const handleReset = () => {
     setColors({
+      siteName: '',
+      siteDescription: '',
       primaryColor: '',
       accentColor: '',
       sidebarColor: '',
@@ -83,6 +89,13 @@ export function BrandingSettings({ data }: BrandingSettingsProps) {
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader><CardTitle>Website identity</CardTitle><CardDescription>Use your own name on the public site, sign-in screen, and emails. Leave fields blank to restore the defaults.</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2"><Label htmlFor="siteName">Website name</Label><Input id="siteName" maxLength={100} placeholder="CommunityOS" value={colors.siteName} onChange={e => handleChange('siteName', e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="siteDescription">Site description</Label><Input id="siteDescription" maxLength={240} placeholder="A short introduction to your HOA" value={colors.siteDescription} onChange={e => handleChange('siteDescription', e.target.value)} /></div>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -235,7 +248,7 @@ export function BrandingSettings({ data }: BrandingSettingsProps) {
                       )}
                     </div>
                     <div>
-                      <p className="text-xs font-semibold" style={{ color: previewPrimary }}>CommunityOS</p>
+                      <p className="text-xs font-semibold" style={{ color: previewPrimary }}>{colors.siteName || 'CommunityOS'}</p>
                     </div>
                   </div>
                   <div className="space-y-1">

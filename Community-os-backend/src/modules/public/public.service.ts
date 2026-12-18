@@ -11,6 +11,7 @@ import { CommunityStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 import { CommunitiesService } from '../communities/communities.service';
+import { brandingSelect } from '../communities/dto/branding.dto';
 import { AuthService } from '../auth/auth.service';
 
 import { PublicCommunitiesQueryDto } from './dto/public-communities-query.dto';
@@ -24,6 +25,13 @@ export class PublicService {
     private readonly communitiesService: CommunitiesService,
     private readonly authService: AuthService,
   ) {}
+
+  async branding() {
+    const data = await this.prisma.community.findFirst({
+      where: { deletedAt: null, status: CommunityStatus.ACTIVE }, select: brandingSelect,
+    });
+    return { success: true, data };
+  }
 
   async findCommunities(query: PublicCommunitiesQueryDto) {
     const { search, limit } = query;

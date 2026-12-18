@@ -1,3 +1,4 @@
+import { SiteMark, useSiteName } from '@/features/branding/site-identity'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -109,6 +110,7 @@ export default function RegisterPage() {
     onError: () => {},
   })
 
+  const siteName = useSiteName()
   usePageTitle('Create an account')
 
   const form = useForm<RegisterValues>({
@@ -190,10 +192,11 @@ export default function RegisterPage() {
       <div className="w-full max-w-lg space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
-            C
+            <SiteMark />
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+            <p className="text-sm text-muted-foreground">{siteName}</p>
             <p className="text-sm text-muted-foreground">
               {step === 0
                 ? 'Join your community. Your account becomes active once an administrator approves it.'

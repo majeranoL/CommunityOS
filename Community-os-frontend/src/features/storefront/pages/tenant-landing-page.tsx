@@ -1,3 +1,4 @@
+import { useSiteName } from '@/features/branding/site-identity'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
@@ -55,6 +56,7 @@ export default function TenantLandingPage() {
   const loginPath = `/c/${community.slug}/login`
   const registerPath = `/c/${community.slug}/register`
 
+  const siteName = useSiteName()
   usePageTitle(community.displayName)
 
   return (
@@ -165,7 +167,7 @@ export default function TenantLandingPage() {
           </div>
           <p>
             © {new Date().getFullYear()} {community.displayName}. Powered by
-            CommunityOS.
+            {siteName}.
           </p>
         </div>
       </footer>

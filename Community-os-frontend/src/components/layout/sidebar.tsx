@@ -173,11 +173,11 @@ function SidebarContent({ onNavigate }: SidebarProps) {
           {branding?.logoUrl ? (
             <SecureImage src={branding.logoUrl} className="h-8 w-8 rounded-lg object-cover" />
           ) : (
-            'C'
+            (branding?.siteName || 'CommunityOS').slice(0, 1)
           )}
         </div>
         <div className="leading-tight">
-          <p className="text-sm font-semibold">CommunityOS</p>
+          <p className="text-sm font-semibold">{branding?.siteName || 'CommunityOS'}</p>
           <p className="text-xs text-muted-foreground">{user?.community.displayName ?? ''}</p>
         </div>
       </div>
@@ -237,7 +237,7 @@ function SidebarContent({ onNavigate }: SidebarProps) {
       </ScrollArea>
       <div className="border-t p-3">
         <p className="px-3 text-xs text-muted-foreground">
-          CommunityOS · v0.1
+          {branding?.siteName || 'CommunityOS'} · v0.1
         </p>
       </div>
     </div>

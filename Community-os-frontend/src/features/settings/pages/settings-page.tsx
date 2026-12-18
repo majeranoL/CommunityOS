@@ -514,7 +514,7 @@ export default function SettingsPage() {
               </div>
             ) : branding ? (
               <BrandingSettings
-                key={`${branding.primaryColor}-${branding.accentColor}-${branding.sidebarColor}-${branding.logoUrl}-${branding.faviconUrl}`}
+                key={`${branding.siteName}-${branding.siteDescription}-${branding.primaryColor}-${branding.accentColor}-${branding.sidebarColor}-${branding.logoUrl}-${branding.faviconUrl}`}
                 data={branding}
               />
             ) : null}

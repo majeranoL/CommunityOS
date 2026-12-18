@@ -31,6 +31,9 @@ export class PublicController {
     return this.goodStandingService.verifyPublic(token);
   }
 
+  @Get('branding')
+  branding() { return this.publicService.branding(); }
+
   @Get('communities')
   findCommunities(@Query() query: PublicCommunitiesQueryDto) {
     return this.publicService.findCommunities(query);

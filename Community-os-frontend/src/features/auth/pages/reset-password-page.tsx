@@ -1,3 +1,4 @@
+import { SiteMark, useSiteName } from '@/features/branding/site-identity'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -32,6 +33,7 @@ export default function ResetPasswordPage() {
   const token = searchParams.get('token') ?? ''
   const reset = useResetPassword()
 
+  const siteName = useSiteName()
   usePageTitle('Reset password')
 
   const form = useForm<ResetPasswordValues>({
@@ -79,10 +81,10 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
-            C
+            <SiteMark />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">CommunityOS</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{siteName}</h1>
             <p className="text-sm text-muted-foreground">Choose a new password</p>
           </div>
         </div>

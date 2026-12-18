@@ -1,3 +1,4 @@
+import { publicImage } from '@/features/branding/site-identity'
 import type { StorefrontCommunity } from '@/features/storefront/types/storefront'
 import { cn } from '@/lib/utils'
 
@@ -8,7 +9,7 @@ export function StorefrontLogo({
   community: StorefrontCommunity
   className?: string
 }) {
-  const logoUrl = community.branding.logoUrl
+  const logoUrl = publicImage(community.branding.logoUrl)
   const initial = community.displayName.trim().charAt(0).toUpperCase() || 'C'
 
   if (logoUrl) {
