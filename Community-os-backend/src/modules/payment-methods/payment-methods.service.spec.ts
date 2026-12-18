@@ -23,7 +23,6 @@ describe('PaymentMethodsService', () => {
   };
 
   const communityScope = { communityId: 'comm-1' };
-  const platformScope = { communityId: null };
 
   beforeEach(async () => {
     prisma = {
@@ -52,25 +51,6 @@ describe('PaymentMethodsService', () => {
   });
 
   describe('save', () => {
-    it('creates a platform-wide config when communityId is null', async () => {
-      const result = await service.save(platformScope, {
-        method: PaymentMethodConfigMethod.GCASH,
-        displayMode: PaymentMethodConfigDisplay.QR,
-        accountName: 'HOA Assoc',
-        qrUrl: '/api/uploads/abc',
-      });
-
-      expect(prisma.paymentMethodConfig.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            communityId: null,
-            method: PaymentMethodConfigMethod.GCASH,
-          }),
-        }),
-      );
-      expect(result.communityId).toBeNull();
-    });
-
     it('creates a community-scoped config (dues) with the given communityId', async () => {
       await service.save(communityScope, {
         method: PaymentMethodConfigMethod.MAYA,

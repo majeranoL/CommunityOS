@@ -16,7 +16,7 @@ describe('HOA installation', () => {
       data: { community: { id: 'hoa' }, owner: { id: 'president' } },
     });
     const service = new PublicService(
-      { community: { count: async () => count } } as never,
+      { community: { count: jest.fn().mockResolvedValue(count) } } as never,
       { provision } as never,
       { login: jest.fn().mockResolvedValue({}) } as never,
     );

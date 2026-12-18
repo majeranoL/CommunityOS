@@ -210,7 +210,7 @@ export const router = createBrowserRouter([
       {
         path: 'stickers',
         element: (
-          <PermissionRoute permission={PERMISSIONS.stickerVerify}>
+          <PermissionRoute permission={PERMISSIONS.stickerVerify} feature="vehicle-stickers">
             {withSuspense(<VehicleStickersPage />)}
           </PermissionRoute>
         ),
@@ -218,7 +218,7 @@ export const router = createBrowserRouter([
       {
         path: 'construction',
         element: (
-          <PermissionRoute permission={PERMISSIONS.constructionView}>
+          <PermissionRoute permission={PERMISSIONS.constructionView} feature="construction-management">
             {withSuspense(<ConstructionPage />)}
           </PermissionRoute>
         ),
@@ -226,7 +226,7 @@ export const router = createBrowserRouter([
       {
         path: 'pets',
         element: (
-          <PermissionRoute permission={PERMISSIONS.petView}>
+          <PermissionRoute permission={PERMISSIONS.petView} feature="pet-registration">
             {withSuspense(<PetsPage />)}
           </PermissionRoute>
         ),
@@ -234,7 +234,7 @@ export const router = createBrowserRouter([
       {
         path: 'visitors',
         element: (
-          <PermissionRoute permission={PERMISSIONS.visitorView}>
+          <PermissionRoute permission={PERMISSIONS.visitorView} feature="visitor-gate-management">
             {withSuspense(<VisitorsPage />)}
           </PermissionRoute>
         ),
@@ -290,7 +290,7 @@ export const router = createBrowserRouter([
       {
         path: 'gate',
         element: (
-          <PermissionRoute permission={PERMISSIONS.visitorCheckIn}>
+          <PermissionRoute permission={PERMISSIONS.visitorCheckIn} feature="good-bad-standing">
             {withSuspense(<GatePage />)}
           </PermissionRoute>
         ),

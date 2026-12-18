@@ -51,9 +51,7 @@ describe('SuspendedInterceptor', () => {
   });
 
   it('allows users without a community object', async () => {
-    await expect(
-      call(makeCtx('POST', '/api/auth/me', {})),
-    ).resolves.toBe('ok');
+    await expect(call(makeCtx('POST', '/api/auth/me', {}))).resolves.toBe('ok');
   });
 
   it('ignores the legacy platform flag when checking inactive HOAs', async () => {

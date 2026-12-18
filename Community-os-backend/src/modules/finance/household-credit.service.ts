@@ -14,8 +14,11 @@ import {
 
 import { PrismaService } from '../../prisma/prisma.service';
 
+import { HOUSEHOLD_CREDIT_FEATURE } from '../features/feature.constants';
+
 type CreditTx = Pick<
   Prisma.TransactionClient,
+  | 'communityFeature'
   | 'householdCredit'
   | 'paymentAllocation'
   | 'householdCreditApplication'
@@ -182,6 +185,24 @@ export class HouseholdCreditService {
   ): Promise<CreditApplicationResult> {
     const { communityId, householdId, assessmentId, amount, source } = params;
     if (amount <= 0) return { applied: 0, applications: [] };
+
+    const enabled = await tx.communityFeature.findFirst({
+      where: {
+        communityId,
+        enabled: true,
+        feature: { code: HOUSEHOLD_CREDIT_FEATURE, isActive: true },
+      },
+      select: { id: true },
+    });
+    if (!enabled) {
+      if (
+        source === HouseholdCreditApplicationSource.ASSESSMENT_GENERATION ||
+        source === HouseholdCreditApplicationSource.DUES_AUTOMATION
+      ) {
+        return { applied: 0, applications: [] };
+      }
+      throw new BadRequestException('Household credit is disabled.');
+    }
 
     const credits = await tx.householdCredit.findMany({
       where: {

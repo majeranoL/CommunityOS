@@ -89,5 +89,4 @@ export class CommunitiesController {
   ) {
     return this.communitiesService.updateBranding(req.user.community.id, dto);
   }
-
 }

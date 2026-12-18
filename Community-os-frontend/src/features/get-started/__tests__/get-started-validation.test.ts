@@ -11,7 +11,7 @@ const community = {
   email: 'hoa@example.com',
   contactNumber: '09171234567',
   address: '123 Sampaguita St., Brgy. San Isidro, Antipolo City, Rizal',
-  planId: 'plan-1',
+  setupKey: 'example-only-setup-key-for-tests-1234',
   password: 'Password1',
   confirmPassword: 'Password1',
 }

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
 import { execSync } from 'child_process';
-import { PrismaClient, BillingCycle } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 import {
   maintenanceDatabaseUrl,
@@ -40,51 +40,9 @@ function runMigrations() {
   });
 }
 
-async function seedPlans() {
-  console.log('Seeding subscription plans...');
-  const prisma = new PrismaClient({
-    datasources: { db: { url: testDatabaseUrl() } },
-  });
-
-  try {
-    await prisma.subscriptionPlan.upsert({
-      where: { code: 'STARTER' },
-      update: {},
-      create: {
-        code: 'STARTER',
-        name: 'Starter',
-        description: 'E2E starter plan',
-        price: 0,
-        billingCycle: BillingCycle.MONTHLY,
-        features: [],
-        isActive: true,
-        sortOrder: 1,
-      },
-    });
-
-    await prisma.subscriptionPlan.upsert({
-      where: { code: 'GROWTH' },
-      update: {},
-      create: {
-        code: 'GROWTH',
-        name: 'Growth',
-        description: 'E2E growth plan',
-        price: 500,
-        billingCycle: BillingCycle.MONTHLY,
-        features: [],
-        isActive: true,
-        sortOrder: 2,
-      },
-    });
-  } finally {
-    await prisma.$disconnect();
-  }
-}
-
 async function main() {
   await ensureDatabase();
   runMigrations();
-  await seedPlans();
   console.log('Test database ready.');
 }
 
