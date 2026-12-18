@@ -8,7 +8,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  ShieldCheck,
   Sun,
   User,
 } from 'lucide-react'
@@ -137,15 +136,6 @@ export function Topbar({ onMenuClick }: TopbarProps) {
               <User className="h-4 w-4" />
               Profile & settings
             </DropdownMenuItem>
-            {user?.isPlatformAdmin && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate('/admin')}>
-                  <ShieldCheck className="h-4 w-4" />
-                  Platform admin
-                </DropdownMenuItem>
-              </>
-            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"

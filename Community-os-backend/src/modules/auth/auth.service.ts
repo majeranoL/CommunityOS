@@ -44,7 +44,6 @@ type AccountWithUser = {
     lastName: string;
     phoneNumber: string | null;
     avatarUrl: string | null;
-    isPlatformAdmin: boolean;
     isCommunityAccount: boolean;
     community: {
       id: string;
@@ -123,8 +122,6 @@ export class AuthService {
 
       phoneNumber: user.phoneNumber,
       avatarUrl: user.avatarUrl,
-
-      isPlatformAdmin: user.isPlatformAdmin,
 
       isCommunityAccount: user.isCommunityAccount,
 
@@ -1121,7 +1118,6 @@ export class AuthService {
     phoneNumber: string | null;
     avatarUrl: string | null;
     status: UserStatus;
-    isPlatformAdmin: boolean;
     isCommunityAccount: boolean;
     account: {
       email: string;
@@ -1180,8 +1176,6 @@ export class AuthService {
 
         phoneNumber: user.phoneNumber,
         avatarUrl: user.avatarUrl,
-
-        isPlatformAdmin: user.isPlatformAdmin,
 
         isCommunityAccount: user.isCommunityAccount,
 

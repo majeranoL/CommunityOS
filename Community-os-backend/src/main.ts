@@ -6,6 +6,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import { PrismaService } from './prisma/prisma.service';
 import { AppModule } from './app.module';
 import { validateEnv } from './config/env';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
@@ -72,6 +73,15 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   const port = process.env.PORT ?? 3000;
+  // Never expose a multi-HOA database through a single-association install.
+  const count = await app.get(PrismaService).community.count();
+  if (count > 1) {
+    await app.close();
+    throw new Error(
+      'Multiple HOA records detected. Restore each HOA into a separate database before starting CommunityOS.',
+    );
+  }
+
   await app.listen(port);
 
   console.log(`🚀 Server running at http://localhost:${port}`);

@@ -27,14 +27,12 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 
 import { hasAnyPermission } from '../../common/utils/permissions';
 
-import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
 
 @Controller('payments')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
-    private readonly gateway: PaymentsGatewayService,
   ) {}
 
   // ==========================================
@@ -51,15 +49,6 @@ export class PaymentsController {
           req.user.community.id,
         ),
       },
-    };
-  }
-
-  @Get('platform-gateway-status')
-  platformGatewayStatus() {
-    return {
-      success: true,
-      message: 'Platform gateway status retrieved successfully.',
-      data: { configured: this.gateway.enabled },
     };
   }
 

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -24,10 +24,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { Textarea } from '@/components/ui/textarea'
-import { Skeleton } from '@/components/ui/skeleton'
-import { usePlans } from '@/features/landing/hooks/use-plans'
 import { useSignupHoa } from '@/features/get-started/hooks/use-signup-hoa'
-import { formatCurrency } from '@/lib/format'
 import { usePageTitle } from '@/lib/use-page-title'
 import { cn } from '@/lib/utils'
 import {
@@ -38,12 +35,12 @@ import {
 const STEPS = ['Community', 'Owner information']
 
 const COMMUNITY_FIELDS: (keyof GetStartedValues)[] = [
+  'setupKey',
   'displayName',
   'description',
   'email',
   'contactNumber',
   'address',
-  'planId',
   'password',
   'confirmPassword',
 ]
@@ -51,7 +48,6 @@ const COMMUNITY_FIELDS: (keyof GetStartedValues)[] = [
 const OWNER_FIELDS: (keyof GetStartedValues)[] = [
   'firstName',
   'lastName',
-  'ownerEmail',
   'phoneNumber',
   'block',
   'lot',
@@ -60,26 +56,22 @@ const OWNER_FIELDS: (keyof GetStartedValues)[] = [
 ]
 
 export default function GetStartedPage() {
-  const location = useLocation()
-  const { data: plans, isLoading } = usePlans()
   const signup = useSignupHoa()
   const [step, setStep] = useState(0)
-  const preselectPlanId = (location.state as { planId?: string } | null)?.planId ?? ''
 
   usePageTitle('Get started')
 
   const form = useForm<GetStartedValues>({
     resolver: zodResolver(getStartedSchema),
     defaultValues: {
+      setupKey: '',
       displayName: '',
       description: '',
       email: '',
       contactNumber: '',
       address: '',
-      planId: preselectPlanId,
       firstName: '',
       lastName: '',
-      ownerEmail: '',
       phoneNumber: '',
       block: '',
       lot: '',
@@ -89,8 +81,6 @@ export default function GetStartedPage() {
       confirmPassword: '',
     },
   })
-
-  const watchPlanId = form.watch('planId')
 
   const next = async () => {
     const fields = step === 0 ? COMMUNITY_FIELDS : OWNER_FIELDS
@@ -102,12 +92,12 @@ export default function GetStartedPage() {
 
   const onSubmit = (values: GetStartedValues) => {
     signup.mutate({
+      setupKey: values.setupKey,
       displayName: values.displayName,
       description: values.description || undefined,
       email: values.email,
       contactNumber: values.contactNumber || undefined,
       address: values.address || undefined,
-      planId: values.planId,
       owner: {
         firstName: values.firstName,
         lastName: values.lastName,
@@ -131,7 +121,7 @@ export default function GetStartedPage() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Start your community</h1>
             <p className="text-sm text-muted-foreground">
-              Set up CommunityOS for your HOA in a few minutes.
+              One-time setup for the owner of this installation.
             </p>
           </div>
         </div>
@@ -165,7 +155,7 @@ export default function GetStartedPage() {
             <CardTitle>{STEPS[step]}</CardTitle>
             <CardDescription>
               {step === 0
-                ? 'Tell us about your community, choose a plan, and set your sign-in details.'
+                ? 'Tell us about your community and set your sign-in details.'
                 : 'Who will manage this community and where is their home?'}
             </CardDescription>
           </CardHeader>
@@ -174,6 +164,19 @@ export default function GetStartedPage() {
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 {step === 0 ? (
                   <>
+                    <FormField
+                      control={form.control}
+                      name="setupKey"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Installation key</FormLabel>
+                          <FormControl>
+                            <Input type="password" autoComplete="off" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <FormField
                       control={form.control}
                       name="displayName"
@@ -279,57 +282,6 @@ export default function GetStartedPage() {
                       />
                     </div>
 
-                    <FormItem>
-                      <FormLabel>Choose a plan</FormLabel>
-                      {isLoading ? (
-                        <div className="space-y-3">
-                          {[0, 1, 2].map((i) => (
-                            <Skeleton key={i} className="h-24" />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          {(plans ?? []).map((plan) => {
-                            const selected = watchPlanId === plan.id
-                            return (
-                              <button
-                                key={plan.id}
-                                type="button"
-                                onClick={() => form.setValue('planId', plan.id, { shouldValidate: true })}
-                                className={cn(
-                                  'flex flex-col items-start rounded-lg border p-4 text-left transition-colors',
-                                  selected
-                                    ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                                    : 'border-border hover:border-primary/40',
-                                )}
-                              >
-                                <div className="flex w-full items-center justify-between">
-                                  <span className="font-medium">{plan.name}</span>
-                                  <span
-                                    className={cn(
-                                      'flex h-5 w-5 items-center justify-center rounded-full border',
-                                      selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
-                                    )}
-                                  >
-                                    {selected ? <Check className="h-3 w-3" /> : null}
-                                  </span>
-                                </div>
-                                <span className="mt-1 text-xs text-muted-foreground">
-                                  {plan.description}
-                                </span>
-                                <span className="mt-2 text-sm font-semibold">
-                                  {formatCurrency(plan.price)}
-                                  <span className="font-normal text-muted-foreground">
-                                    /{plan.billingCycle === 'YEARLY' ? 'year' : 'month'}
-                                  </span>
-                                </span>
-                              </button>
-                            )
-                          })}
-                        </div>
-                      )}
-                      <FormMessage>{form.formState.errors.planId?.message}</FormMessage>
-                    </FormItem>
                   </>
                 ) : (
                   <>
@@ -362,20 +314,6 @@ export default function GetStartedPage() {
                       />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField
-                        control={form.control}
-                        name="ownerEmail"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Contact email</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="owner@example.com" autoComplete="email" {...field} />
-                            </FormControl>
-                            <FormDescription>The owner&apos;s personal email (optional).</FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                       <FormField
                         control={form.control}
                         name="phoneNumber"

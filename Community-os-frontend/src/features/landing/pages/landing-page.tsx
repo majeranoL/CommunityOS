@@ -4,7 +4,6 @@ import {
   BarChart3,
   Bell,
   Building2,
-  Check,
   ClipboardList,
   Palette,
   FileText,
@@ -20,12 +19,8 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { usePlans } from '@/features/landing/hooks/use-plans'
 import { useAuthStore } from '@/store/auth-store'
-import { formatCurrency } from '@/lib/format'
 import { usePageTitle } from '@/lib/use-page-title'
-import type { SubscriptionPlan } from '@/types/api'
 
 const TASKS = [
   {
@@ -166,54 +161,13 @@ function Neighborhood() {
   )
 }
 
-function PlanCard({ plan }: { plan: SubscriptionPlan }) {
-  const navigate = useNavigate()
-  const linkedFeatures = plan.planFeatures?.map((pf) => pf.feature) ?? []
-  const features = plan.includesAllFeatures
-    ? ['All features included']
-    : linkedFeatures.length
-      ? linkedFeatures.map((feature) => feature.name)
-      : plan.features ?? []
-
-  return (
-    <div className="flex min-w-0 flex-col rounded-2xl border bg-card p-6">
-      <h3 className="text-lg font-semibold">{plan.name}</h3>
-      <p className="mt-1 min-h-10 text-sm text-muted-foreground">
-        {plan.description}
-      </p>
-      <div className="mt-4 flex flex-wrap items-baseline gap-1">
-        <span className="text-2xl font-bold">{formatCurrency(plan.price)}</span>
-        <span className="text-sm text-muted-foreground">
-          /{plan.billingCycle === 'YEARLY' ? 'year' : 'month'}
-        </span>
-      </div>
-
-      <ul className="mt-6 flex flex-1 flex-col gap-2.5">
-        {features.map((feature) => (
-          <li key={feature} className="flex items-start gap-2 text-sm">
-            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-            {feature}
-          </li>
-        ))}
-      </ul>
-      <Button
-        className="mt-6"
-        onClick={() => navigate('/get-started', { state: { planId: plan.id } })}
-      >
-        Get started
-      </Button>
-    </div>
-  )
-}
-
 export default function LandingPage() {
   const navigate = useNavigate()
   const isAuthenticated = useAuthStore(
     (state) => state.status === 'authenticated',
   )
-  const { data: plans, isLoading, isError, refetch } = usePlans()
 
-  usePageTitle('CommunityOS — Run your community on one platform')
+  usePageTitle('CommunityOS — HOA management')
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground
@@ -239,11 +193,11 @@ export default function LandingPage() {
               How it works
             </a>
             <a href="#addons" className="hover:text-foreground">
-              Add-ons
+              Modules
             </a>
 
-            <a href="#pricing" className="hover:text-foreground">
-              Pricing
+            <a href="https://github.com/majeranoL/CommunityOS" className="hover:text-foreground">
+              Source code
             </a>
           </nav>
           <div className="flex items-center gap-2">
@@ -260,8 +214,8 @@ export default function LandingPage() {
                 >
                   Sign in
                 </Button>
-                <Button className="hidden sm:inline-flex" size="sm" onClick={() => navigate('/get-started')}>
-                  Get started
+                <Button className="hidden sm:inline-flex" size="sm" onClick={() => navigate('/register')}>
+                  Join your HOA
                 </Button>
               </>
             )}
@@ -275,7 +229,7 @@ export default function LandingPage() {
           <div>
             <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               <span className="h-px w-8 bg-current" />
-              For Philippine HOAs
+              Open source for Philippine HOAs
             </p>
             <h1 className="mt-5 font-serif text-5xl leading-[1.02] tracking-[-0.045em] sm:text-7xl">
               Your HOA, <br />
@@ -285,8 +239,8 @@ export default function LandingPage() {
               Residents can request the clubhouse or report a broken streetlight. Officers can review requests, track dues and share updates.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <Button size="lg" onClick={() => navigate(isAuthenticated ? '/app/dashboard' : '/get-started')}>
-                {isAuthenticated ? 'Open dashboard' : 'Register your HOA'}
+              <Button size="lg" onClick={() => navigate(isAuthenticated ? '/app/dashboard' : '/register')}>
+                {isAuthenticated ? 'Open dashboard' : 'Join your HOA'}
                 <ArrowRight aria-hidden="true" />
               </Button>
               <a href="#features" className="text-sm font-semibold underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
@@ -349,7 +303,7 @@ export default function LandingPage() {
 
         <section id="addons" className="bg-[#154c3d] text-white">
           <div className="mx-auto max-w-6xl px-5 py-14">
-            <h2 className="tracking-tight">Optional add-ons</h2>
+            <h2 className="tracking-tight">Optional modules</h2>
             <div className="mt-8 grid gap-8 md:grid-cols-3">
               {OPTIONAL_FEATURES.map(({ icon: Icon, title, description }) => (
                 <div key={title} className="border-t border-white/25 pt-6">
@@ -362,23 +316,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="pricing" className="mx-auto max-w-6xl px-5 py-16">
-          <h2 className="tracking-tight">Plans and pricing</h2>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite" aria-busy={isLoading}>
-            {isLoading ? (
-              <Skeleton className="col-span-full h-64 rounded-2xl" />
-            ) : isError || !plans?.length ? (
-              <div className="col-span-full">
-                <p className="mb-4 text-muted-foreground">
-                  {isError ? 'We couldn’t load the plans.' : 'No plans are listed right now.'}
-                </p>
-                <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
-              </div>
-            ) : (
-              plans.map((plan) => <PlanCard key={plan.id} plan={plan} />)
-            )}
-          </div>
-        </section>
       </main>
 
       <footer className="border-t">
@@ -391,11 +328,11 @@ export default function LandingPage() {
             <Link to="/login" className="hover:text-foreground">
               Sign in
             </Link>
-            <Link to="/get-started" className="hover:text-foreground">
-              Get started
+            <Link to="/register" className="hover:text-foreground">
+              Join your HOA
             </Link>
           </div>
-          <p>© {new Date().getFullYear()} CommunityOS. All rights reserved.</p>
+          <a href="https://github.com/majeranoL/CommunityOS/blob/main/LICENSE">MIT License</a>
         </div>
       </footer>
     </div>

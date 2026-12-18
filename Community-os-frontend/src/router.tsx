@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/app-shell'
-import { AdminShell } from '@/components/layout/admin-shell'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { PageTransition } from '@/components/shared/page-transition'
 import {
@@ -9,7 +8,6 @@ import {
   ProtectedRoute,
   PublicOnlyRoute,
   PermissionRoute,
-  PlatformAdminRoute,
 } from '@/components/route-guards'
 import { PERMISSIONS } from '@/constants/permissions'
 import { StorefrontLayout } from '@/features/storefront/components/storefront-layout'
@@ -91,42 +89,7 @@ const NotificationsPage = lazy(
 const FacilitiesPage = lazy(
   () => import('@/features/facilities/pages/facilities-page'),
 )
-const BillingPage = lazy(() => import('@/features/billing/pages/billing-page'))
 const FinancePage = lazy(() => import('@/features/finance/pages/finance-page'))
-const AdminOverviewPage = lazy(
-  () => import('@/features/admin/pages/admin-overview-page'),
-)
-const AdminCommunitiesPage = lazy(
-  () => import('@/features/admin/pages/admin-communities-page'),
-)
-const AdminCommunityDetailPage = lazy(
-  () => import('@/features/admin/pages/admin-community-detail-page'),
-)
-const AdminProvisionPage = lazy(
-  () => import('@/features/admin/pages/admin-provision-page'),
-)
-const AdminPlansPage = lazy(
-  () => import('@/features/admin/pages/admin-plans-page'),
-)
-const AdminFeaturesPage = lazy(
-  () => import('@/features/admin/pages/admin-features-page'),
-)
-const AdminPlatformSettingsPage = lazy(
-  () => import('@/features/admin/pages/admin-platform-settings-page'),
-)
-const AdminPaymentMethodsPage = lazy(
-  () => import('@/features/admin/pages/admin-payment-methods-page'),
-)
-const AdminMonitoringPage = lazy(
-  () => import('@/features/admin/pages/admin-monitoring-page'),
-)
-const AdminRevenuePage = lazy(
-  () => import('@/features/admin/pages/admin-revenue-page'),
-)
-const AdminInvoicesPage = lazy(
-  () => import('@/features/admin/pages/admin-invoices-page'),
-)
-
 function withSuspense(element: React.ReactNode) {
   return (
     <ErrorBoundary>
@@ -373,75 +336,12 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'billing',
-        element: (
-          <PermissionRoute permission={PERMISSIONS.billingView}>
-            {withSuspense(<BillingPage />)}
-          </PermissionRoute>
-        ),
-      },
-      {
         path: 'finance',
         element: (
           <PermissionRoute permission={PERMISSIONS.assessmentView}>
             {withSuspense(<FinancePage />)}
           </PermissionRoute>
         ),
-      },
-    ],
-  },
-  {
-    path: '/admin',
-    element: (
-      <PlatformAdminRoute>
-        <AdminShell />
-      </PlatformAdminRoute>
-    ),
-    children: [
-      { index: true, element: <Navigate to="/admin/overview" replace /> },
-      {
-        path: 'overview',
-        element: withSuspense(<AdminOverviewPage />),
-      },
-      {
-        path: 'communities',
-        element: withSuspense(<AdminCommunitiesPage />),
-      },
-      {
-        path: 'communities/:id',
-        element: withSuspense(<AdminCommunityDetailPage />),
-      },
-      {
-        path: 'communities/new',
-        element: withSuspense(<AdminProvisionPage />),
-      },
-      {
-        path: 'plans',
-        element: withSuspense(<AdminPlansPage />),
-      },
-      {
-        path: 'revenue',
-        element: withSuspense(<AdminRevenuePage />),
-      },
-      {
-        path: 'invoices',
-        element: withSuspense(<AdminInvoicesPage />),
-      },
-      {
-        path: 'features',
-        element: withSuspense(<AdminFeaturesPage />),
-      },
-      {
-        path: 'settings',
-        element: withSuspense(<AdminPlatformSettingsPage />),
-      },
-      {
-        path: 'payment-methods',
-        element: withSuspense(<AdminPaymentMethodsPage />),
-      },
-      {
-        path: 'monitoring',
-        element: withSuspense(<AdminMonitoringPage />),
       },
     ],
   },

@@ -30,14 +30,11 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
-import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { PollsModule } from './modules/polls/polls.module';
 import { AuditLogsModule } from './modules/auditlogs/audit-logs.module';
 import { SettingsModule } from './modules/settings/settings.module';
-import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { FeaturesModule } from './modules/features/features.module';
 import { PublicModule } from './modules/public/public.module';
-import { AdminModule } from './modules/admin/admin.module';
 import { HealthModule } from './modules/health/health.module';
 import { ImportExportModule } from './modules/import-export/import-export.module';
 import { UtilityBillingModule } from './modules/utility-billing/utility-billing.module';
@@ -89,14 +86,11 @@ import { ConstructionModule } from './modules/construction/construction.module';
     AnalyticsModule,
     ReportsModule,
     NotificationsModule,
-    SubscriptionsModule,
     PollsModule,
     AuditLogsModule,
     SettingsModule,
-    PlatformSettingsModule,
     FeaturesModule,
     PublicModule,
-    AdminModule,
     HealthModule,
     ImportExportModule,
     UtilityBillingModule,

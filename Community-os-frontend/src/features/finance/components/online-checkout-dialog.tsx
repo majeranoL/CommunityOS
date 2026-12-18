@@ -41,7 +41,8 @@ import {
   useHouseholdCredits,
   useMyHouseholdCredits,
 } from '@/features/finance/hooks/use-finance'
-import { useGatewayStatus } from '@/features/billing/hooks/use-billing'
+import api from '@/lib/api'
+import type { ApiEnvelope } from '@/types/api'
 import { paymentMethodsService, paymentsService } from '@/features/finance/services/finance'
 import { documentsService } from '@/features/documents/services/documents'
 import { ActivePaymentMethods } from '@/features/finance/components/payment-methods-manager'
@@ -103,8 +104,14 @@ function OnlineCheckoutDialogContent({
 }) {
   const user = useAuthStore((s) => s.user)
   const residentId = user?.resident?.id ?? null
-  const gatewayStatus = useGatewayStatus()
-  const onlineEnabled = gatewayStatus.data?.configured ?? true
+  const gatewayStatus = useQuery({
+    queryKey: ['finance', 'gateway-status'],
+    queryFn: async () => {
+      const { data } = await api.get<ApiEnvelope<{ configured: boolean }>>('/payments/gateway-status')
+      return data.data
+    },
+  })
+  const onlineEnabled = gatewayStatus.data?.configured ?? false
 
   const [mode, setMode] = useState<'qr-bank' | 'online'>('qr-bank')
   const [selected, setSelected] = useState<Set<string>>(new Set())

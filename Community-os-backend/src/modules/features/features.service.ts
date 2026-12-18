@@ -10,11 +10,9 @@ import { FeatureAuditAction, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 
-import { CreateFeatureDto } from './dto/create-feature.dto';
-import { UpdateFeatureDto } from './dto/update-feature.dto';
+import { BUILTIN_FEATURE_CONFIGS } from '../../../prisma/feature-catalog';
 import { AssignFeatureDto } from './dto/assign-feature.dto';
 import { UpdateCommunityFeatureDto } from './dto/update-community-feature.dto';
-import { FeatureQueryDto } from './dto/feature-query.dto';
 
 interface SchemaProperty {
   type?: string;
@@ -113,290 +111,65 @@ export class FeaturesService {
     return (assignment?.config as Record<string, unknown> | null) ?? {};
   }
 
-  // ==========================================
-  // Feature Catalog (Superadmin)
-  // ==========================================
-
-  async findAll(query: FeatureQueryDto) {
-    const { page, limit, search, type, communityId } = query;
-
-    const skip = (page - 1) * limit;
-
-    const where: Prisma.FeatureWhereInput = {};
-
-    if (search) {
-      where.OR = [
-        {
-          code: {
-            contains: search,
-            mode: 'insensitive',
-          },
-        },
-        {
-          name: {
-            contains: search,
-            mode: 'insensitive',
-          },
-        },
-        {
-          description: {
-            contains: search,
-            mode: 'insensitive',
-          },
-        },
-      ];
-    }
-
-    if (type) {
-      where.type = type;
-    }
-
-    if (communityId) {
-      where.communityFeatures = {
-        some: {
-          communityId,
-        },
-      };
-    }
-
-    const [features, total] = await this.prisma.$transaction([
-      this.prisma.feature.findMany({
-        where,
-        skip,
-        take: limit,
-
-        orderBy: {
-          name: 'asc',
-        },
-
-        include: {
-          _count: {
-            select: {
-              communityFeatures: true,
-            },
-          },
-        },
-      }),
-
-      this.prisma.feature.count({ where }),
-    ]);
-
-    return {
-      success: true,
-      message: 'Features retrieved successfully.',
-      data: features,
-
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-        hasNextPage: page < Math.ceil(total / limit),
-        hasPreviousPage: page > 1,
-      },
-    };
-  }
-
-  async findOne(id: string) {
-    const feature = await this.prisma.feature.findUnique({
-      where: { id },
-
-      include: {
+  async optionalModules(communityId: string) {
+    const modules = await this.prisma.feature.findMany({
+      where: { type: 'OPTIONAL', isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        description: true,
         communityFeatures: {
-          include: {
-            community: {
-              select: {
-                id: true,
-                code: true,
-                displayName: true,
-                status: true,
-              },
-            },
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
+          where: { communityId },
+          select: { enabled: true },
         },
       },
     });
-
-    if (!feature) {
-      throw new NotFoundException('Feature not found.');
-    }
-
     return {
       success: true,
-      message: 'Feature retrieved successfully.',
-      data: feature,
+      data: modules.map(({ communityFeatures, ...feature }) => ({
+        ...feature,
+        enabled: communityFeatures[0]?.enabled ?? false,
+      })),
     };
   }
 
-  async create(dto: CreateFeatureDto) {
-    const code = dto.code.trim().toLowerCase();
-
-    const existing = await this.prisma.feature.findUnique({
-      where: { code },
-      select: { id: true },
+  async toggleOptional(
+    communityId: string,
+    actorId: string,
+    featureId: string,
+    enabled: boolean,
+  ) {
+    const feature = await this.prisma.feature.findFirst({
+      where: { id: featureId, type: 'OPTIONAL', isActive: true },
+      select: { code: true },
     });
-
-    if (existing) {
-      throw new ConflictException('A feature with this code already exists.');
-    }
-
-    if (dto.dependencies?.length) {
-      const deps = await this.prisma.feature.findMany({
-        where: { code: { in: dto.dependencies } },
-        select: { code: true },
+    if (!feature) throw new NotFoundException('Optional module not found.');
+    if (!enabled) {
+      const dependent = await this.prisma.communityFeature.findFirst({
+        where: {
+          communityId,
+          enabled: true,
+          feature: { isActive: true, dependencies: { has: feature.code } },
+        },
+        select: { feature: { select: { name: true } } },
       });
-
-      const found = new Set(deps.map((d) => d.code));
-      const missing = dto.dependencies.filter((d) => !found.has(d));
-
-      if (missing.length) {
+      if (dependent)
         throw new BadRequestException(
-          `Unknown dependency codes: ${missing.join(', ')}.`,
+          `Disable ${dependent.feature.name} first.`,
         );
-      }
+      return this.updateAssignment(featureId, communityId, actorId, {
+        enabled: false,
+      });
     }
-
-    const feature = await this.prisma.feature.create({
-      data: {
-        code,
-        name: dto.name.trim(),
-        description: dto.description?.trim(),
-
-        type: dto.type ?? 'OPTIONAL',
-        isActive: dto.isActive ?? true,
-
-        dependencies: dto.dependencies ?? [],
-
-        configSchema: dto.configSchema as Prisma.InputJsonValue | undefined,
-      },
-    });
-
-    if (feature.type === 'STANDARD') {
-      await this.assignStandardFeature(feature.id);
-    }
-
-    return {
-      success: true,
-      message: 'Feature created successfully.',
-      data: feature,
-    };
+    return this.assign(featureId, actorId, { communityId });
   }
 
-  async update(id: string, dto: UpdateFeatureDto) {
-    const feature = await this.prisma.feature.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-
-    if (!feature) {
-      throw new NotFoundException('Feature not found.');
-    }
-
-    const data: Prisma.FeatureUpdateInput = {};
-
-    if (dto.code !== undefined) {
-      data.code = dto.code.trim().toLowerCase();
-    }
-
-    if (dto.name !== undefined) {
-      data.name = dto.name.trim();
-    }
-
-    if (dto.description !== undefined) {
-      data.description = dto.description?.trim();
-    }
-
-    if (dto.type !== undefined) {
-      data.type = dto.type;
-    }
-
-    if (dto.isActive !== undefined) {
-      data.isActive = dto.isActive;
-    }
-
-    if (dto.dependencies !== undefined) {
-      if (dto.dependencies.length) {
-        const deps = await this.prisma.feature.findMany({
-          where: { code: { in: dto.dependencies } },
-          select: { code: true },
-        });
-
-        const found = new Set(deps.map((d) => d.code));
-        const missing = dto.dependencies.filter((d) => !found.has(d));
-
-        if (missing.length) {
-          throw new BadRequestException(
-            `Unknown dependency codes: ${missing.join(', ')}.`,
-          );
-        }
-      }
-
-      data.dependencies = dto.dependencies;
-    }
-
-    if (dto.configSchema !== undefined) {
-      data.configSchema = dto.configSchema as Prisma.InputJsonValue | undefined;
-    }
-
-    const updated = await this.prisma.feature.update({
-      where: { id },
-      data,
-    });
-
-    return {
-      success: true,
-      message: 'Feature updated successfully.',
-      data: updated,
-    };
-  }
-
-  async remove(id: string) {
-    const feature = await this.prisma.feature.findUnique({
-      where: { id },
-      select: { id: true, code: true },
-    });
-
-    if (!feature) {
-      throw new NotFoundException('Feature not found.');
-    }
-
-    const dependents = await this.prisma.feature.findMany({
-      where: { dependencies: { has: feature.code } },
-      select: { code: true, name: true },
-    });
-
-    if (dependents.length) {
-      throw new ConflictException(
-        `Cannot delete this feature. It is a dependency of: ${dependents.map((d) => d.name).join(', ')}.`,
-      );
-    }
-
-    const assignmentCount = await this.prisma.communityFeature.count({
-      where: { featureId: id },
-    });
-
-    if (assignmentCount > 0) {
-      throw new ConflictException(
-        `Cannot delete this feature. It is assigned to ${assignmentCount} community(ies). Revoke all assignments first.`,
-      );
-    }
-
-    await this.prisma.feature.delete({ where: { id } });
-
-    return {
-      success: true,
-      message: 'Feature removed successfully.',
-    };
-  }
-
-  // ==========================================
-  // Community Assignment (Superadmin)
-  // ==========================================
-
-  async assign(featureId: string, actorId: string, dto: AssignFeatureDto) {
+  private async assign(
+    featureId: string,
+    actorId: string,
+    dto: AssignFeatureDto,
+  ) {
     const feature = await this.prisma.feature.findUnique({
       where: { id: featureId },
       select: {
@@ -491,7 +264,7 @@ export class FeaturesService {
         communityId: dto.communityId,
         featureId,
         enabled: true,
-        config: dto.config as Prisma.InputJsonValue | undefined,
+        config: BUILTIN_FEATURE_CONFIGS[feature.code],
         enabledAt: new Date(),
         enabledBy: actorId,
       },
@@ -530,7 +303,7 @@ export class FeaturesService {
     };
   }
 
-  async updateAssignment(
+  private async updateAssignment(
     featureId: string,
     communityId: string,
     actorId: string,
@@ -638,360 +411,25 @@ export class FeaturesService {
     };
   }
 
-  async revoke(featureId: string, communityId: string) {
-    const feature = await this.prisma.feature.findUnique({
-      where: { id: featureId },
-      select: { id: true, code: true },
-    });
-
-    if (!feature) {
-      throw new NotFoundException('Feature not found.');
-    }
-
-    const dependents = await this.prisma.communityFeature.findMany({
-      where: {
-        communityId,
-        enabled: true,
-        feature: {
-          dependencies: { has: feature.code },
-          isActive: true,
-        },
-      },
-      include: { feature: { select: { name: true } } },
-    });
-
-    if (dependents.length) {
-      throw new ConflictException(
-        `Cannot revoke "${feature.code}". The following enabled features depend on it: ${dependents.map((d) => d.feature.name).join(', ')}. Disable or revoke those first.`,
-      );
-    }
-
-    const assignment = await this.prisma.communityFeature.findUnique({
-      where: {
-        communityId_featureId: {
-          communityId,
-          featureId,
-        },
-      },
-    });
-
-    if (!assignment) {
-      throw new NotFoundException(
-        'This feature is not assigned to the community.',
-      );
-    }
-
-    await this.prisma.communityFeature.delete({
-      where: {
-        communityId_featureId: {
-          communityId,
-          featureId,
-        },
-      },
-    });
-
-    await this.createAuditLog(
-      featureId,
-      communityId,
-      FeatureAuditAction.REVOKED,
-      null,
-      null,
-    );
-
-    return {
-      success: true,
-      message: 'Feature assignment revoked successfully.',
-    };
-  }
-
-  // ==========================================
-  // Views
-  // ==========================================
-
-  async listCommunities(featureId: string) {
-    const assignments = await this.prisma.communityFeature.findMany({
-      where: {
-        featureId,
-        community: { is: { deletedAt: null } },
-      },
-
-      include: {
-        community: {
-          select: {
-            id: true,
-            code: true,
-            displayName: true,
-            status: true,
-          },
-        },
-      },
-
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
-
-    return {
-      success: true,
-      message: 'Assigned communities retrieved successfully.',
-      data: assignments,
-    };
-  }
-
-  async listByCommunity(communityId: string) {
-    const assignments = await this.prisma.communityFeature.findMany({
-      where: { communityId },
-
-      include: {
-        feature: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            description: true,
-            type: true,
-            isActive: true,
-          },
-        },
-      },
-
-      orderBy: {
-        createdAt: 'asc',
-      },
-    });
-
-    return {
-      success: true,
-      message: 'Community features retrieved successfully.',
-      data: assignments,
-    };
-  }
-
-  // ==========================================
-  // Audit Log
-  // ==========================================
-
-  async listAuditLogs(
-    featureId: string,
-    query: { communityId?: string; page?: number; limit?: number },
-  ) {
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
-    const skip = (page - 1) * limit;
-
-    const where: Prisma.FeatureAuditLogWhereInput = { featureId };
-
-    if (query.communityId) {
-      where.communityId = query.communityId;
-    }
-
-    const [logs, total] = await this.prisma.$transaction([
-      this.prisma.featureAuditLog.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          community: {
-            select: { id: true, code: true, displayName: true },
-          },
-        },
-      }),
-      this.prisma.featureAuditLog.count({ where }),
-    ]);
-
-    return {
-      success: true,
-      message: 'Audit logs retrieved successfully.',
-      data: logs,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-        hasNextPage: page < Math.ceil(total / limit),
-        hasPreviousPage: page > 1,
-      },
-    };
-  }
-
-  async listAuditLogsByCommunity(
-    communityId: string,
-    query: { page?: number; limit?: number },
-  ) {
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
-    const skip = (page - 1) * limit;
-
-    const where: Prisma.FeatureAuditLogWhereInput = { communityId };
-
-    const [logs, total] = await this.prisma.$transaction([
-      this.prisma.featureAuditLog.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          feature: {
-            select: { id: true, code: true, name: true },
-          },
-        },
-      }),
-      this.prisma.featureAuditLog.count({ where }),
-    ]);
-
-    return {
-      success: true,
-      message: 'Community feature audit logs retrieved successfully.',
-      data: logs,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-        hasNextPage: page < Math.ceil(total / limit),
-        hasPreviousPage: page > 1,
-      },
-    };
-  }
-
   // ==========================================
   // Standard Feature Auto-Enable
   // ==========================================
 
-  async assignStandardFeaturesToCommunity(communityId: string) {
-    const standardFeatures = await this.prisma.feature.findMany({
+  async assignStandardFeaturesToCommunity(
+    communityId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const standardFeatures = await db.feature.findMany({
       where: { type: 'STANDARD', isActive: true },
       select: { id: true },
     });
 
     if (!standardFeatures.length) return;
 
-    await this.prisma.communityFeature.createMany({
+    await db.communityFeature.createMany({
       data: standardFeatures.map((f) => ({
         communityId,
         featureId: f.id,
-        enabled: true,
-        enabledAt: new Date(),
-      })),
-      skipDuplicates: true,
-    });
-  }
-
-  // ==========================================
-  // Plan-based Feature Sync
-  // ==========================================
-
-  async syncFeaturesFromPlan(communityId: string, planId: string) {
-    // Fetch the plan to honor the includesAllFeatures flag
-    const plan = await this.prisma.subscriptionPlan.findUnique({
-      where: { id: planId },
-      select: { includesAllFeatures: true },
-    });
-
-    let desiredFeatureIds: Set<string>;
-
-    if (plan?.includesAllFeatures) {
-      // Premium/all-plans: every active feature (current + future)
-      const allFeatures = await this.prisma.feature.findMany({
-        where: { isActive: true },
-        select: { id: true },
-      });
-      desiredFeatureIds = new Set(allFeatures.map((f) => f.id));
-    } else {
-      // Get features linked to this plan
-      const planFeatures = await this.prisma.planFeature.findMany({
-        where: { planId },
-        select: { featureId: true },
-      });
-
-      const planFeatureIds = new Set(planFeatures.map((pf) => pf.featureId));
-
-      // Get all STANDARD features (always enabled)
-      const standardFeatures = await this.prisma.feature.findMany({
-        where: { type: 'STANDARD', isActive: true },
-        select: { id: true },
-      });
-
-      const standardIds = new Set(standardFeatures.map((f) => f.id));
-
-      // All features that should be enabled = plan features + standard features
-      desiredFeatureIds = new Set([...planFeatureIds, ...standardIds]);
-    }
-
-    // Get current enabled features for this community
-    const currentAssignments = await this.prisma.communityFeature.findMany({
-      where: { communityId },
-      select: { featureId: true, enabled: true },
-    });
-
-    const currentEnabled = new Set(
-      currentAssignments.filter((a) => a.enabled).map((a) => a.featureId),
-    );
-
-    // Enable features from plan that aren't already enabled
-    const toEnable = [...desiredFeatureIds].filter(
-      (id) => !currentEnabled.has(id),
-    );
-
-    if (toEnable.length > 0) {
-      await this.prisma.communityFeature.createMany({
-        data: toEnable.map((featureId) => ({
-          communityId,
-          featureId,
-          enabled: true,
-          enabledAt: new Date(),
-        })),
-        skipDuplicates: true,
-      });
-
-      // Re-enable any disabled features
-      await this.prisma.communityFeature.updateMany({
-        where: {
-          communityId,
-          featureId: { in: toEnable },
-          enabled: false,
-        },
-        data: { enabled: true, disabledAt: null, disabledBy: null },
-      });
-    }
-
-    // Revoke OPTIONAL features NOT in the plan
-    const toRevoke = currentAssignments.filter(
-      (a) => a.enabled && !desiredFeatureIds.has(a.featureId),
-    );
-
-    if (toRevoke.length > 0) {
-      const revokeIds = toRevoke.map((a) => a.featureId);
-
-      const optionalToRevoke = await this.prisma.feature.findMany({
-        where: { id: { in: revokeIds }, type: 'OPTIONAL' },
-        select: { id: true },
-      });
-
-      if (optionalToRevoke.length > 0) {
-        await this.prisma.communityFeature.deleteMany({
-          where: {
-            communityId,
-            featureId: { in: optionalToRevoke.map((f) => f.id) },
-          },
-        });
-      }
-    }
-  }
-
-  private async assignStandardFeature(featureId: string) {
-    const communities = await this.prisma.community.findMany({
-      where: { status: 'ACTIVE', deletedAt: null },
-      select: { id: true },
-    });
-
-    if (!communities.length) return;
-
-    await this.prisma.communityFeature.createMany({
-      data: communities.map((c) => ({
-        communityId: c.id,
-        featureId,
         enabled: true,
         enabledAt: new Date(),
       })),

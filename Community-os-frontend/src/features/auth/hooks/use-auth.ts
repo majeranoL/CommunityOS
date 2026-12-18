@@ -10,11 +10,8 @@ function useRedirectAfterAuth() {
   const location = useLocation()
 
   return () => {
-    const user = useAuthStore.getState().user
     const from = (location.state as { from?: string } | null)?.from
-    const isPlatformAdmin = user?.isPlatformAdmin === true
-    const destination = isPlatformAdmin ? '/admin' : from || '/app/dashboard'
-    navigate(destination, { replace: true })
+    navigate(from?.startsWith('/app/') ? from : '/app/dashboard', { replace: true })
   }
 }
 

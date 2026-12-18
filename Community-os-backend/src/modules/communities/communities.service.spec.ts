@@ -30,7 +30,9 @@ const baseDto: ProvisionCommunityDto = {
 };
 
 const buildTx = () => ({
+  $executeRaw: jest.fn().mockResolvedValue(0),
   community: {
+    count: jest.fn().mockResolvedValue(0),
     create: jest.fn().mockResolvedValue({
       id: communityId,
       code: 'HOA-123456',
@@ -85,7 +87,6 @@ describe('CommunitiesService provision (Phase 5 Community Account)', () => {
 
     prisma = {
       account: { findUnique: jest.fn().mockResolvedValue(null) },
-      subscriptionPlan: { findFirst: jest.fn().mockResolvedValue(null) },
       community: { findFirst: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn(
         async (callback: (client: any) => Promise<unknown>) => callback(tx),
@@ -107,10 +108,25 @@ describe('CommunitiesService provision (Phase 5 Community Account)', () => {
     service = module.get<CommunitiesService>(CommunitiesService);
   });
 
+  it('rejects a second HOA inside the setup transaction', async () => {
+    tx.community.count.mockResolvedValue(1);
+    await expect(service.provision(baseDto)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(tx.$executeRaw).toHaveBeenCalled();
+    expect(tx.community.create).not.toHaveBeenCalled();
+  });
+
   it('creates the account independently of Household/Resident on self-signup', async () => {
     const result = await service.provision(baseDto);
 
     expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty('subscription');
+    expect(result.data).not.toHaveProperty('invoice');
+    expect(features.assignStandardFeaturesToCommunity).toHaveBeenCalledWith(
+      result.data.community.id,
+      tx,
+    );
     expect(tx.household.create).not.toHaveBeenCalled();
     expect(tx.resident.create).not.toHaveBeenCalled();
 
@@ -161,6 +177,12 @@ describe('CommunitiesService provision (Phase 5 Community Account)', () => {
     );
 
     expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty('subscription');
+    expect(result.data).not.toHaveProperty('invoice');
+    expect(features.assignStandardFeaturesToCommunity).toHaveBeenCalledWith(
+      result.data.community.id,
+      tx,
+    );
     expect(tx.household.create).toHaveBeenCalled();
     expect(tx.resident.create).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -3,7 +3,6 @@ import {
   CalendarDays,
   Car,
   ChartPie,
-  CreditCard,
   DoorOpen,
   FileSpreadsheet,
   History,
@@ -55,7 +54,6 @@ export const NOTIFICATION_BADGE_TYPES: Record<string, NotificationType[]> = {
   '/app/vehicles': ['VEHICLE_STICKER'],
   '/app/stickers': ['VEHICLE_STICKER'],
   '/app/finance': ['PAYMENT', 'ASSESSMENT'],
-  '/app/billing': ['PAYMENT', 'ASSESSMENT'],
 }
 
 export const NAV_SECTIONS: NavSection[] = [
@@ -189,12 +187,6 @@ export const NAV_SECTIONS: NavSection[] = [
         href: '/app/finance',
         icon: Wallet,
         permission: PERMISSIONS.assessmentView,
-      },
-      {
-        label: 'Billing',
-        href: '/app/billing',
-        icon: CreditCard,
-        permission: PERMISSIONS.billingView,
       },
     ],
   },

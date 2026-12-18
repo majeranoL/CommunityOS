@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 const communityFields = {
+  setupKey: z.string().min(32, 'Enter the installation key from your server.').max(256),
   displayName: z.string().min(2, 'Community name is required'),
   description: z.string().optional(),
   email: z.string().email('Invalid email address'),
@@ -10,7 +11,6 @@ const communityFields = {
     .trim()
     .min(10, 'Please provide a complete community address (street, city, and province).')
     .max(255),
-  planId: z.string().min(1, 'Please select a plan'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -21,11 +21,6 @@ const communityFields = {
 const ownerFields = {
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
-  ownerEmail: z
-    .string()
-    .email('Invalid email address')
-    .optional()
-    .or(z.literal('')),
   phoneNumber: z.string().optional(),
   block: z.string().trim().max(20).optional().or(z.literal('')),
   lot: z.string().trim().max(20).optional().or(z.literal('')),

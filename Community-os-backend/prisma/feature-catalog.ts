@@ -59,7 +59,7 @@ export const BUILTIN_FEATURES: BuiltinFeature[] = [
     code: 'household-credit',
     name: 'Household Credit',
     description:
-      'Let finance officers and superadmins issue, adjust, and void household credits which automatically offset future dues.',
+      'Let authorized HOA officers issue, adjust, and void household credits which automatically offset future dues.',
     type: FeatureType.OPTIONAL,
     dependencies: [],
     configSchema: {
