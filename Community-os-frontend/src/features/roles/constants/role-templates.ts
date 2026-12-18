@@ -11,7 +11,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
     key: 'treasurer',
     label: 'Treasurer',
-    description: 'Finance office-holder: assessments, payments, billing, reports',
+    description: 'Finance office-holder: assessments, payments, reports',
     permissionCodes: [
       PERMISSIONS.dashboardView,
       PERMISSIONS.assessmentView,
@@ -35,7 +35,6 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       PERMISSIONS.financeWaive,
       PERMISSIONS.financeImport,
       PERMISSIONS.financeExport,
-      PERMISSIONS.billingView,
       PERMISSIONS.reportsExport,
       PERMISSIONS.notificationView,
       PERMISSIONS.notificationUpdate,

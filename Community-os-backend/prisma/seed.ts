@@ -40,9 +40,6 @@ import {
   DocumentCategory,
   DocumentStatus,
   EventStatus,
-  BillingCycle,
-  SubscriptionStatus,
-  InvoiceStatus,
   PollStatus,
   PaymentMethodConfigMethod,
   PaymentMethodConfigDisplay,
@@ -130,6 +127,7 @@ async function main() {
   await prisma.facilityItem.deleteMany();
   await prisma.residentHousehold.deleteMany();
   await prisma.sequence.deleteMany();
+  // Clean historical platform records only during an explicit demo reset.
   await prisma.planFeature.deleteMany();
   await prisma.paymentMethodConfig.deleteMany();
   await prisma.expense.deleteMany();
@@ -349,90 +347,6 @@ async function main() {
   console.log('✅ Utility configs created');
 
   // =====================================================
-  // SUBSCRIPTION PLANS
-  // =====================================================
-
-  const plans = await Promise.all([
-    prisma.subscriptionPlan.create({
-      data: {
-        code: 'community-basic',
-        name: 'Community Basic',
-        description: 'Essential features for small communities',
-        price: 500,
-        billingCycle: BillingCycle.MONTHLY,
-        features: [
-          'Up to 20 households',
-          'Complaint management',
-          'Event calendar',
-          'Community directory',
-        ],
-        isActive: true,
-        sortOrder: 1,
-      },
-    }),
-    prisma.subscriptionPlan.create({
-      data: {
-        code: 'community-standard',
-        name: 'Community Standard',
-        description: 'Popular plan for growing communities',
-        price: 1000,
-        billingCycle: BillingCycle.MONTHLY,
-        features: [
-          'Up to 100 households',
-          'Facility & amenity booking',
-          'Vehicle management',
-          'Analytics dashboard',
-          'Email notifications',
-        ],
-        isActive: true,
-        sortOrder: 2,
-      },
-    }),
-    prisma.subscriptionPlan.create({
-      data: {
-        code: 'community-premium',
-        name: 'Community Premium',
-        description: 'Advanced plan with full feature set',
-        price: 1500,
-        billingCycle: BillingCycle.MONTHLY,
-        includesAllFeatures: true,
-        features: [
-          'Unlimited households',
-          'Maintenance & staff module',
-          'Reports & exports',
-          'Priority support',
-          'Custom branding',
-        ],
-        isActive: true,
-        sortOrder: 3,
-      },
-    }),
-  ]);
-
-  console.log(`✅ ${plans.length} subscription plans created`);
-
-  // =====================================================
-  // PLAN FEATURES
-  // =====================================================
-
-  const basicPlan = await prisma.subscriptionPlan.findUnique({
-    where: { code: 'community-basic' },
-  });
-  const standardPlanRef = await prisma.subscriptionPlan.findUnique({
-    where: { code: 'community-standard' },
-  });
-  const premiumPlan = await prisma.subscriptionPlan.findUnique({
-    where: { code: 'community-premium' },
-  });
-
-  // Map plan codes to plan IDs for later feature linking
-  const planIds = {
-    basic: basicPlan?.id,
-    standard: standardPlanRef?.id,
-    premium: premiumPlan?.id,
-  };
-
-  // =====================================================
   // ROLES & PERMISSIONS
   // =====================================================
 
@@ -504,7 +418,7 @@ async function main() {
       roleId: vicePresidentRole.id,
       codes: allPermissionCodes.filter(
         (code) =>
-          !['community.delete', 'user.delete', 'audit.manage'].includes(code),
+          !['user.delete', 'audit.manage'].includes(code),
       ),
     },
     {
@@ -524,11 +438,6 @@ async function main() {
         'payment.delete',
         'payment.view',
         'payment.cancel',
-        'billing.create',
-        'billing.update',
-        'billing.approve',
-        'billing.view',
-        'billing.manage',
         'credit.view',
         'credit.view_own',
         'credit.manage',
@@ -678,7 +587,6 @@ async function main() {
       firstName: 'System',
       lastName: 'Administrator',
       status: UserStatus.ACTIVE,
-      isPlatformAdmin: true,
       isCommunityAccount: true,
     },
   });
@@ -2105,63 +2013,6 @@ async function main() {
 
   const optionalFeatureConfigs = BUILTIN_FEATURE_CONFIGS;
 
-  // =====================================================
-  // PLAN - FEATURE LINKS
-  // =====================================================
-
-  // Basic plan: only standard features (complaints, documents, events-calendar, reports-analytics)
-  // Standard plan: basic + pet-registration, vehicle-stickers
-  // Premium plan: everything
-  const planFeatureMap: Record<string, string[]> = {
-    [planIds.basic ?? '']: [
-      'complaints',
-      'documents',
-      'events-calendar',
-      'reports-analytics',
-    ],
-    [planIds.standard ?? '']: [
-      'complaints',
-      'documents',
-      'events-calendar',
-      'reports-analytics',
-      'pet-registration',
-      'vehicle-stickers',
-      'household-credit',
-    ],
-    [planIds.premium ?? '']: [
-      'complaints',
-      'documents',
-      'events-calendar',
-      'reports-analytics',
-      'pet-registration',
-      'good-bad-standing',
-      'vehicle-stickers',
-      'construction-management',
-      'visitor-gate-management',
-      'finance-transparency',
-      'household-credit',
-    ],
-  };
-
-  for (const [planId, featureCodes] of Object.entries(planFeatureMap)) {
-    if (!planId) continue;
-
-    for (const code of featureCodes) {
-      const featureId = features.get(code);
-      if (!featureId) continue;
-
-      await prisma.planFeature.upsert({
-        where: {
-          planId_featureId: { planId, featureId },
-        },
-        update: {},
-        create: { planId, featureId },
-      });
-    }
-  }
-
-  console.log('✅ Plan-feature links created');
-
   for (const [code, config] of Object.entries(optionalFeatureConfigs)) {
     const featureId = features.get(code);
     if (!featureId) continue;
@@ -2263,130 +2114,6 @@ async function main() {
   }
 
   console.log('✅ Settings created');
-
-  // =====================================================
-  // SUBSCRIPTION & INVOICES
-  // =====================================================
-
-  const standardPlan = await prisma.subscriptionPlan.findUnique({
-    where: { code: 'community-standard' },
-  });
-
-  if (standardPlan) {
-    const subscription = await prisma.subscription.create({
-      data: {
-        communityId: community.id,
-        planId: standardPlan.id,
-        status: SubscriptionStatus.ACTIVE,
-        startsAt: date('2026-06-01'),
-        endsAt: date('2026-08-31'),
-        autoRenew: true,
-      },
-    });
-
-    await prisma.invoice.createMany({
-      data: [
-        {
-          communityId: community.id,
-          subscriptionId: subscription.id,
-          invoiceNumber: 'INV-000001',
-          amount: standardPlan.price,
-          billingCycle: BillingCycle.MONTHLY,
-          status: InvoiceStatus.PAID,
-          dueDate: date('2026-06-05'),
-          paidAt: date('2026-06-03'),
-          paymentMethod: 'bank-transfer',
-          notes: 'June 2026 subscription',
-        },
-        {
-          communityId: community.id,
-          subscriptionId: subscription.id,
-          invoiceNumber: 'INV-000002',
-          amount: standardPlan.price,
-          billingCycle: BillingCycle.MONTHLY,
-          status: InvoiceStatus.PAID,
-          dueDate: date('2026-07-05'),
-          paidAt: date('2026-07-04'),
-          paymentMethod: 'bank-transfer',
-          notes: 'July 2026 subscription',
-        },
-        {
-          communityId: community.id,
-          subscriptionId: subscription.id,
-          invoiceNumber: 'INV-000003',
-          amount: standardPlan.price,
-          billingCycle: BillingCycle.MONTHLY,
-          status: InvoiceStatus.ISSUED,
-          dueDate: date('2026-08-05'),
-          notes: 'August 2026 subscription',
-        },
-      ],
-    });
-
-    console.log('✅ Subscription & invoices created');
-  }
-
-  // =====================================================
-  // PLATFORM-WIDE PAYMENT METHODS (subscription payments)
-  // =====================================================
-
-  const platformPaymentMethods = [
-    {
-      method: PaymentMethodConfigMethod.GCASH,
-      accountName: 'CommunityOS Philippines',
-      accountNumber: '0917 123 4567',
-      displayMode: PaymentMethodConfigDisplay.BOTH,
-      instructions:
-        'Send your subscription payment to the GCash number above, then select the invoice and mark it as paid.',
-    },
-    {
-      method: PaymentMethodConfigMethod.MAYA,
-      accountName: 'CommunityOS Philippines',
-      accountNumber: '0918 765 4321',
-      displayMode: PaymentMethodConfigDisplay.BOTH,
-      instructions:
-        'Send your subscription payment to the Maya number above, then select the invoice and mark it as paid.',
-    },
-    {
-      method: PaymentMethodConfigMethod.BANK_TRANSFER,
-      accountName: 'CommunityOS Philippines',
-      accountNumber: '0001-2345-6789',
-      displayMode: PaymentMethodConfigDisplay.NUMBER,
-      instructions:
-        'Transfer your subscription payment to the bank account above, then select the invoice and mark it as paid.',
-    },
-  ];
-
-  for (const config of platformPaymentMethods) {
-    const existing = await prisma.paymentMethodConfig.findFirst({
-      where: { communityId: null, method: config.method },
-    });
-
-    const data = {
-      accountName: config.accountName,
-      accountNumber: config.accountNumber,
-      displayMode: config.displayMode,
-      instructions: config.instructions,
-      isActive: true,
-    };
-
-    if (existing) {
-      await prisma.paymentMethodConfig.update({
-        where: { id: existing.id },
-        data,
-      });
-    } else {
-      await prisma.paymentMethodConfig.create({
-        data: {
-          communityId: null,
-          method: config.method,
-          ...data,
-        },
-      });
-    }
-  }
-
-  console.log('✅ Platform payment methods configured');
 
   // =====================================================
   // COMMUNITY-SCOPED PAYMENT METHODS (resident dues)

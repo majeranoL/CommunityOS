@@ -123,9 +123,6 @@ export const PERMISSIONS = {
   documentArchive: 'document.archive',
   uploadFile: 'upload.file',
 
-  billingView: 'billing.view',
-  billingManage: 'billing.manage',
-
   creditView: 'credit.view',
   creditViewOwn: 'credit.view_own',
   creditManage: 'credit.manage',
@@ -161,11 +158,6 @@ export const PERMISSIONS = {
   financeExpenseImport: 'finance.expense_import',
   financeExpenseExport: 'finance.expense_export',
   financeIncomeStatementView: 'finance.income_statement_view',
-
-  subscriptionView: 'subscription.view',
-  subscriptionManage: 'subscription.manage',
-  invoiceView: 'invoice.view',
-  invoiceManage: 'invoice.manage',
 
   reportsExport: 'reports.export',
   analyticsView: 'analytics.view',

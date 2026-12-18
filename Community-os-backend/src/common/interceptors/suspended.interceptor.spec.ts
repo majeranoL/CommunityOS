@@ -52,11 +52,11 @@ describe('SuspendedInterceptor', () => {
 
   it('allows users without a community object', async () => {
     await expect(
-      call(makeCtx('POST', '/api/admin/revenue', { isPlatformAdmin: true })),
+      call(makeCtx('POST', '/api/auth/me', {})),
     ).resolves.toBe('ok');
   });
 
-  it('allows platform admins on a suspended community', async () => {
+  it('ignores the legacy platform flag when checking inactive HOAs', async () => {
     await expect(
       call(
         makeCtx('PUT', '/api/roles/1', {
@@ -67,7 +67,7 @@ describe('SuspendedInterceptor', () => {
           },
         }),
       ),
-    ).resolves.toBe('ok');
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('allows active (non-suspended) communities', async () => {
@@ -83,7 +83,7 @@ describe('SuspendedInterceptor', () => {
 
   it('aliases paths without the /api prefix', async () => {
     await expect(
-      call(makeCtx('GET', '/billing/summary', suspendedUser)),
+      call(makeCtx('GET', '/assessments', suspendedUser)),
     ).resolves.toBe('ok');
   });
 
@@ -99,52 +99,16 @@ describe('SuspendedInterceptor', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('allows billing summary and limits', async () => {
+  it('preserves resident dues and checkout without platform billing', async () => {
     await expect(
-      call(makeCtx('GET', '/api/billing/summary', suspendedUser)),
-    ).resolves.toBe('ok');
-    await expect(
-      call(makeCtx('GET', '/api/billing/limits', suspendedUser)),
-    ).resolves.toBe('ok');
-  });
-
-  it('allows viewing invoices (list and single)', async () => {
-    await expect(
-      call(makeCtx('GET', '/api/invoices', suspendedUser)),
-    ).resolves.toBe('ok');
-    await expect(
-      call(
-        makeCtx(
-          'GET',
-          '/api/invoices/11111111-1111-1111-1111-111111111111',
-          suspendedUser,
-        ),
-      ),
-    ).resolves.toBe('ok');
-  });
-
-  it('allows initiating checkout and marking paid', async () => {
-    await expect(
-      call(
-        makeCtx(
-          'POST',
-          '/api/invoices/11111111-1111-1111-1111-111111111111/checkout',
-          suspendedUser,
-        ),
-      ),
-    ).resolves.toBe('ok');
-    await expect(
-      call(
-        makeCtx(
-          'POST',
-          '/api/invoices/11111111-1111-1111-1111-111111111111/mark-paid',
-          suspendedUser,
-        ),
-      ),
+      call(makeCtx('GET', '/api/payments/gateway-status', suspendedUser)),
     ).resolves.toBe('ok');
     await expect(
       call(makeCtx('POST', '/api/payments/checkout', suspendedUser)),
     ).resolves.toBe('ok');
+    await expect(
+      call(makeCtx('GET', '/api/billing/summary', suspendedUser)),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('blocks an inactive community even without a suspension timestamp', async () => {
@@ -186,7 +150,7 @@ describe('SuspendedInterceptor', () => {
       },
     };
     await expect(
-      call(makeCtx('GET', '/api/billing/summary', deletedUser)),
+      call(makeCtx('GET', '/api/assessments', deletedUser)),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
       call(makeCtx('GET', '/api/residents', deletedUser)),

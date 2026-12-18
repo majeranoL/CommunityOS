@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { CommunityStatus } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -132,57 +134,25 @@ export class PublicService {
   }
 
   // ==========================================
-  // Subscription Plans (public pricing)
-  // ==========================================
-
-  async findPlans() {
-    const plans = await this.prisma.subscriptionPlan.findMany({
-      where: {
-        isActive: true,
-        deletedAt: null,
-      },
-      orderBy: {
-        sortOrder: 'asc',
-      },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        description: true,
-        price: true,
-        billingCycle: true,
-        features: true,
-        isActive: true,
-        includesAllFeatures: true,
-        sortOrder: true,
-        planFeatures: {
-          select: {
-            feature: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                description: true,
-                type: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return {
-      success: true,
-      message: 'Subscription plans retrieved successfully.',
-      data: plans,
-    };
-  }
-
-  // ==========================================
   // HOA Signup (provision community + owner session)
   // ==========================================
 
   async signup(dto: HoaSignupDto, ipAddress?: string, userAgent?: string) {
+    const { setupKey, ...input } = dto;
+    const expected = process.env.HOA_SETUP_KEY;
+    const digest = (value: string) =>
+      createHash('sha256').update(value).digest();
+    if (
+      !expected ||
+      expected.length < 32 ||
+      !setupKey ||
+      !timingSafeEqual(digest(expected), digest(setupKey)) ||
+      (await this.prisma.community.count()) > 0
+    ) {
+      throw new ForbiddenException(
+        'HOA setup is unavailable or the setup key is invalid.',
+      );
+    }
     const loginEmail = dto.email.trim().toLowerCase();
     const ownerPassword = dto.owner.password;
 
@@ -193,7 +163,7 @@ export class PublicService {
     }
 
     const provisionInput: ProvisionCommunityDto = {
-      ...dto,
+      ...input,
       owner: {
         ...dto.owner,
         email: loginEmail,
@@ -227,7 +197,6 @@ export class PublicService {
       message: 'Community created successfully. Welcome aboard!',
       data: {
         community: provisioned.data.community,
-        subscription: provisioned.data.subscription,
         owner: {
           id: owner.id,
           firstName: owner.firstName,

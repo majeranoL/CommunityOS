@@ -1,11 +1,9 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseUUIDPipe,
-  Post,
   Put,
   Patch,
   Query,
@@ -15,7 +13,6 @@ import {
 
 import { CommunitiesService } from './communities.service';
 
-import { CreateCommunityDto } from './dto/create-community.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { CommunityQueryDto } from './dto/community-query.dto';
 
@@ -28,16 +25,6 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CommunitiesController {
   constructor(private readonly communitiesService: CommunitiesService) {}
-
-  // ==========================================
-  // Create Community
-  // ==========================================
-
-  @Post()
-  @Permissions('community.create')
-  create(@Body() dto: CreateCommunityDto) {
-    return this.communitiesService.create(dto);
-  }
 
   // ==========================================
   // Get All Communities
@@ -103,13 +90,4 @@ export class CommunitiesController {
     return this.communitiesService.updateBranding(req.user.community.id, dto);
   }
 
-  // ==========================================
-  // Delete Community
-  // ==========================================
-
-  @Delete(':id')
-  @Permissions('community.delete')
-  remove(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.communitiesService.remove(req.user.community.id, id);
-  }
 }

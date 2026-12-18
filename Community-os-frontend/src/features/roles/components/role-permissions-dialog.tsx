@@ -38,12 +38,7 @@ interface ModuleGroup {
   permissions: PermissionItem[]
 }
 
-const PLATFORM_SCOPE_MODULES = new Set([
-  'Communities',
-  'Subscriptions',
-  'Billing',
-  'Invoices',
-])
+const LEGACY_MODULES = new Set(['Subscriptions', 'Invoices'])
 
 function groupByModule(permissions: PermissionItem[]): ModuleGroup[] {
   const map = new Map<string, PermissionItem[]>()
@@ -67,7 +62,10 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
   const assignableCatalog = useMemo(
     () =>
       catalog.filter(
-        (permission) => !PLATFORM_SCOPE_MODULES.has(permission.module),
+        (permission) =>
+          !LEGACY_MODULES.has(permission.module) &&
+          !permission.code.startsWith('billing.') &&
+          !['community.create', 'community.delete'].includes(permission.code),
       ),
     [catalog],
   )
@@ -76,10 +74,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
     [assignableCatalog],
   )
 
-  const groups = useMemo(
-    () => groupByModule(assignableCatalog),
-    [assignableCatalog],
-  )
+  const groups = useMemo(() => groupByModule(assignableCatalog), [assignableCatalog])
 
   const selectedCount = useMemo(
     () => Array.from(selected).filter((id) => assignableIds.has(id)).length,
@@ -119,11 +114,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
       .map((code) => codeToId.get(code))
       .filter((id): id is string => Boolean(id))
     setSelected(
-      (prev) =>
-        new Set([
-          ...Array.from(prev).filter((id) => !assignableIds.has(id)),
-          ...ids,
-        ]),
+      (prev) => new Set([...Array.from(prev).filter((id) => !assignableIds.has(id)), ...ids]),
     )
   }
 
@@ -147,9 +138,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">
-          Templates:
-        </span>
+        <span className="text-xs font-medium text-muted-foreground">Templates:</span>
         {ROLE_TEMPLATES.map((template) => (
           <Button
             key={template.key}
@@ -163,20 +152,13 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
             {template.label}
           </Button>
         ))}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setSelected(new Set())}
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
           Clear all
         </Button>
       </div>
 
       <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-        {selectedCount} of {totalCount} permissions selected — platform-scope
-        modules (Communities, Subscriptions, Billing, Invoices) are managed by
-        platform admins and are not shown here.
+        {selectedCount} of {totalCount} permissions selected.
       </div>
 
       <ScrollArea className="flex-1 pr-4">
@@ -190,9 +172,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
                     <Checkbox
                       id={`module-${group.module}`}
                       checked={checked}
-                      onCheckedChange={(value) =>
-                        toggleModule(group.module, value === true)
-                      }
+                      onCheckedChange={(value) => toggleModule(group.module, value === true)}
                     />
                     <label
                       htmlFor={`module-${group.module}`}
@@ -202,12 +182,8 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
                     </label>
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    {
-                      group.permissions.filter((permission) =>
-                        selected.has(permission.id),
-                      ).length
-                    }
-                    /{group.permissions.length}
+                    {group.permissions.filter((permission) => selected.has(permission.id)).length}/
+                    {group.permissions.length}
                   </span>
                 </div>
                 <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -219,9 +195,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
                       <Checkbox
                         className="mt-0.5"
                         checked={selected.has(permission.id)}
-                        onCheckedChange={(value) =>
-                          togglePermission(permission.id, value === true)
-                        }
+                        onCheckedChange={(value) => togglePermission(permission.id, value === true)}
                       />
                       <div className="leading-tight">
                         <p className="text-xs font-medium">
@@ -230,9 +204,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
                             <CheckCircle2 className="ml-1 inline h-3 w-3 text-primary" />
                           ) : null}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {permission.description}
-                        </p>
+                        <p className="text-xs text-muted-foreground">{permission.description}</p>
                       </div>
                     </label>
                   ))}
@@ -248,11 +220,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          type="button"
-          onClick={handleSave}
-          disabled={assignPermissions.isPending}
-        >
+        <Button type="button" onClick={handleSave} disabled={assignPermissions.isPending}>
           {assignPermissions.isPending ? 'Saving…' : 'Save permissions'}
         </Button>
       </DialogFooter>
@@ -260,11 +228,7 @@ function PermissionsEditor({ role, catalog, onClose }: PermissionsEditorProps) {
   )
 }
 
-export function RolePermissionsDialog({
-  roleId,
-  open,
-  onOpenChange,
-}: RolePermissionsDialogProps) {
+export function RolePermissionsDialog({ roleId, open, onOpenChange }: RolePermissionsDialogProps) {
   const { data: role, isLoading: roleLoading } = useRole(roleId)
   const { data: catalog, isLoading: catalogLoading } = useAllPermissions()
   const loading = roleLoading || catalogLoading
@@ -275,8 +239,7 @@ export function RolePermissionsDialog({
         <DialogHeader>
           <DialogTitle>Permissions — {role?.name ?? '…'}</DialogTitle>
           <DialogDescription>
-            Check the permissions this role grants. Changes apply immediately on
-            save.
+            Check the permissions this role grants. Changes apply immediately on save.
           </DialogDescription>
         </DialogHeader>
 

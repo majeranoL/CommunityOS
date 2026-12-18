@@ -9,14 +9,10 @@ import * as bcrypt from 'bcrypt';
 
 import {
   AccountStatus,
-  BillingCycle,
   CommunityStatus,
   HouseholdStatus,
-  InvoiceStatus,
-  Prisma,
   ResidentStatus,
   ResidentType,
-  SubscriptionStatus,
   UserStatus,
 } from '@prisma/client';
 
@@ -26,12 +22,9 @@ import { FeaturesService } from '../features/features.service';
 
 import { MEMBER_PERMISSIONS, permissions } from '../../../prisma/permissions';
 
-import { CreateCommunityDto } from './dto/create-community.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { CommunityQueryDto } from './dto/community-query.dto';
 import { ProvisionCommunityDto } from './dto/provision-community.dto';
-
-const PROVISION_TRIAL_DAYS = 14;
 
 function slugify(value: string) {
   return value
@@ -48,114 +41,12 @@ function capitalize(value: string) {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function addDays(date: Date, days: number) {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
-
 @Injectable()
 export class CommunitiesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly featuresService: FeaturesService,
   ) {}
-
-  // ==========================================
-  // Create Community
-  // ==========================================
-
-  async create(dto: CreateCommunityDto) {
-    // ==========================================
-    // Clean Inputs
-    // ==========================================
-
-    dto.code = dto.code.trim().toUpperCase();
-    dto.slug = dto.slug.trim().toLowerCase();
-    dto.displayName = dto.displayName.trim();
-
-    dto.description = dto.description?.trim();
-    dto.email = dto.email?.trim().toLowerCase();
-    dto.contactNumber = dto.contactNumber?.trim();
-    dto.address = dto.address?.trim();
-    dto.logoUrl = dto.logoUrl?.trim();
-
-    // ==========================================
-    // Duplicate Code
-    // ==========================================
-
-    const existingCode = await this.prisma.community.findFirst({
-      where: {
-        code: dto.code,
-        deletedAt: null,
-      },
-    });
-
-    if (existingCode) {
-      throw new ConflictException('Community code already exists.');
-    }
-
-    // ==========================================
-    // Duplicate Slug
-    // ==========================================
-
-    const existingSlug = await this.prisma.community.findFirst({
-      where: {
-        slug: dto.slug,
-        deletedAt: null,
-      },
-    });
-
-    if (existingSlug) {
-      throw new ConflictException('Community slug already exists.');
-    }
-
-    // ==========================================
-    // Create Community
-    // ==========================================
-
-    const community = await this.prisma.community.create({
-      data: {
-        code: dto.code,
-        slug: dto.slug,
-        displayName: dto.displayName,
-
-        description: dto.description,
-        email: dto.email,
-        contactNumber: dto.contactNumber,
-        address: dto.address,
-        logoUrl: dto.logoUrl,
-
-        status: dto.status ?? CommunityStatus.ACTIVE,
-      },
-
-      select: {
-        id: true,
-        code: true,
-        slug: true,
-        displayName: true,
-
-        description: true,
-        email: true,
-        contactNumber: true,
-        address: true,
-        logoUrl: true,
-
-        status: true,
-
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-
-    await this.featuresService.assignStandardFeaturesToCommunity(community.id);
-
-    return {
-      success: true,
-      message: 'Community created successfully.',
-      data: community,
-    };
-  }
 
   // ==========================================
   // Get All Communities
@@ -409,8 +300,6 @@ export class CommunitiesService {
         ...(dto.logoUrl !== undefined && {
           logoUrl: dto.logoUrl,
         }),
-
-        ...(dto.status && { status: dto.status }),
       },
 
       select: {
@@ -531,43 +420,6 @@ export class CommunitiesService {
     };
   }
 
-  // ==========================================
-  // Delete Community (Soft Delete)
-  // ==========================================
-
-  async remove(communityId: string, id: string) {
-    const community = await this.prisma.community.findFirst({
-      where: {
-        id,
-        deletedAt: null,
-      },
-    });
-
-    if (!community || community.id !== communityId) {
-      throw new NotFoundException('Community not found.');
-    }
-
-    await this.prisma.community.update({
-      where: {
-        id,
-      },
-
-      data: {
-        status: CommunityStatus.INACTIVE,
-        deletedAt: new Date(),
-      },
-    });
-
-    return {
-      success: true,
-      message: 'Community deleted successfully.',
-    };
-  }
-
-  // ==========================================
-  // Provision Community (HOA signup / platform admin)
-  // ==========================================
-
   async provision(dto: ProvisionCommunityDto, requireUnit = false) {
     const ownerEmail = dto.owner.email.trim().toLowerCase();
 
@@ -583,19 +435,6 @@ export class CommunitiesService {
     if (existingAccount) {
       throw new ConflictException('Email is already registered.');
     }
-
-    // ==========================================
-    // Resolve Subscription Plan
-    // ==========================================
-
-    const plan = dto.planId
-      ? await this.prisma.subscriptionPlan.findFirst({
-          where: { id: dto.planId, isActive: true, deletedAt: null },
-        })
-      : await this.prisma.subscriptionPlan.findFirst({
-          where: { isActive: true, deletedAt: null },
-          orderBy: { sortOrder: 'asc' },
-        });
 
     // ==========================================
     // Generate Unique Code + Slug
@@ -616,7 +455,7 @@ export class CommunitiesService {
     );
 
     // ==========================================
-    // Require Owner Unit Info (superadmin flow)
+    // Require Owner Unit Info (owner with a unit)
     // ==========================================
 
     const owner = dto.owner;
@@ -638,6 +477,12 @@ export class CommunitiesService {
     // ==========================================
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // Serialize concurrent first-run requests across all server processes.
+      await tx.$executeRaw`LOCK TABLE "Community" IN SHARE ROW EXCLUSIVE MODE`;
+      if (await tx.community.count()) {
+        throw new ConflictException('This installation already has an HOA.');
+      }
+
       // ---------- Community ----------
 
       const community = await tx.community.create({
@@ -735,82 +580,6 @@ export class CommunitiesService {
         })),
       });
 
-      // ---------- Subscription (Trial) ----------
-
-      let subscription: {
-        id: string;
-        status: SubscriptionStatus;
-        planId: string | null;
-        endsAt: Date;
-      } | null = null;
-
-      let invoice: {
-        id: string;
-        invoiceNumber: string;
-        amount: number | Prisma.Decimal;
-        status: InvoiceStatus;
-        dueDate: Date;
-      } | null = null;
-
-      if (plan) {
-        const startsAt = new Date();
-        const trialEndsAt = addDays(startsAt, PROVISION_TRIAL_DAYS);
-
-        subscription = await tx.subscription.create({
-          data: {
-            communityId: community.id,
-            planId: plan.id,
-            status: SubscriptionStatus.TRIAL,
-            startsAt,
-            endsAt: trialEndsAt,
-            trialEndsAt,
-            autoRenew: true,
-          },
-          select: {
-            id: true,
-            status: true,
-            planId: true,
-            endsAt: true,
-          },
-        });
-
-        // ---------- Issue first invoice for the plan (unless exempt) ----------
-
-        if (Number(plan.price) > 0) {
-          const invoiceCount = await tx.invoice.count({
-            where: { communityId: community.id },
-          });
-
-          const now = new Date();
-          const isExempt = await tx.billingExemption.findFirst({
-            where: {
-              communityId: community.id,
-              startDate: { lte: now },
-              OR: [{ endDate: null }, { endDate: { gte: now } }],
-            },
-          });
-
-          invoice = await tx.invoice.create({
-            data: {
-              communityId: community.id,
-              subscriptionId: subscription.id,
-              invoiceNumber: `INV-${String(invoiceCount + 1).padStart(6, '0')}`,
-              amount: isExempt ? 0 : Number(plan.price),
-              billingCycle: plan.billingCycle ?? BillingCycle.MONTHLY,
-              status: isExempt ? InvoiceStatus.WAIVED : InvoiceStatus.ISSUED,
-              dueDate: trialEndsAt,
-            },
-            select: {
-              id: true,
-              invoiceNumber: true,
-              amount: true,
-              status: true,
-              dueDate: true,
-            },
-          });
-        }
-      }
-
       // ---------- Owner Account + User ----------
 
       const account = await tx.account.create({
@@ -822,7 +591,7 @@ export class CommunitiesService {
         select: { id: true },
       });
 
-      // ---------- Owner Household + Resident (superadmin explicit provisioning) ----------
+      // ---------- Owner Household + Resident (optional at setup) ----------
       // The initial Community Account exists independently from Household and
       // Resident records (Phase 5). Household/Resident linkage is only created
       // here when the caller explicitly provisions them (requireUnit = true).
@@ -926,7 +695,6 @@ export class CommunitiesService {
           lastName: capitalize(dto.owner.lastName),
 
           status: UserStatus.ACTIVE,
-          isPlatformAdmin: false,
           isCommunityAccount: true,
         },
         select: {
@@ -943,28 +711,18 @@ export class CommunitiesService {
         },
       });
 
-      return { community, subscription, invoice, user };
-    });
-
-    await this.featuresService.assignStandardFeaturesToCommunity(
-      result.community.id,
-    );
-
-    // Sync features from the assigned plan (enables optional features included in the plan)
-    if (result.subscription?.planId) {
-      await this.featuresService.syncFeaturesFromPlan(
-        result.community.id,
-        result.subscription.planId,
+      await this.featuresService.assignStandardFeaturesToCommunity(
+        community.id,
+        tx,
       );
-    }
+      return { community, user };
+    });
 
     return {
       success: true,
       message: 'Community provisioned successfully.',
       data: {
         community: result.community,
-        subscription: result.subscription,
-        invoice: result.invoice,
         owner: {
           id: result.user.id,
           firstName: result.user.firstName,

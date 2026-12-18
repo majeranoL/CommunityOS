@@ -102,25 +102,24 @@ export class PaymentMethodsService {
   // ==========================================
   // Resolve a config row.
   // communityId: string -> that community's dues method.
-  // communityId: null (platform) -> platform-wide subscription method.
   // ==========================================
 
   private where(
-    communityId: string | null,
+    communityId: string,
     method?: PaymentMethodConfigMethod,
   ): Prisma.PaymentMethodConfigWhereInput {
     return {
-      communityId: communityId ?? null,
+      communityId: communityId,
       ...(method && { method }),
     };
   }
 
   // ==========================================
-  // Officer / superadmin: save a config (upsert).
+  // HOA officer: save a config (upsert).
   // ==========================================
 
   async save(
-    scope: { communityId: string | null },
+    scope: { communityId: string },
     dto: PaymentMethodConfigDto,
   ): Promise<PaymentMethodConfig> {
     const method = dto.method;
@@ -167,7 +166,7 @@ export class PaymentMethodsService {
 
     return this.prisma.paymentMethodConfig.create({
       data: {
-        communityId: scope.communityId ?? null,
+        communityId: scope.communityId,
         method,
         displayMode: dto.displayMode ?? 'QR',
         accountName: dto.accountName,
@@ -184,7 +183,7 @@ export class PaymentMethodsService {
   // List configs for a scope (management view).
   // ==========================================
 
-  async findAll(scope: { communityId: string | null }) {
+  async findAll(scope: { communityId: string }) {
     const configs = await this.prisma.paymentMethodConfig.findMany({
       where: this.where(scope.communityId),
       orderBy: { method: 'asc' },
@@ -231,7 +230,7 @@ export class PaymentMethodsService {
   // ==========================================
 
   async remove(
-    scope: { communityId: string | null },
+    scope: { communityId: string },
     method: PaymentMethodConfigMethod,
   ) {
     const existing = await this.prisma.paymentMethodConfig.findFirst({
@@ -250,7 +249,7 @@ export class PaymentMethodsService {
   // Public / resident read: active configs for a scope.
   // ==========================================
 
-  async findActive(scope: { communityId: string | null }) {
+  async findActive(scope: { communityId: string }) {
     const configs = await this.prisma.paymentMethodConfig.findMany({
       where: { ...this.where(scope.communityId), isActive: true },
       orderBy: { method: 'asc' },

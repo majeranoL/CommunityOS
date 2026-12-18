@@ -41,11 +41,6 @@ export class PublicController {
     return this.publicService.findCommunityBySlug(slug);
   }
 
-  @Get('plans')
-  findPlans() {
-    return this.publicService.findPlans();
-  }
-
   @Post('hoa/signup')
   signup(
     @Request() req: any,

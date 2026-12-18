@@ -4,19 +4,9 @@ export const permissions = [
   // =====================================================
 
   {
-    code: 'community.create',
-    module: 'Communities',
-    description: 'Create communities',
-  },
-  {
     code: 'community.update',
     module: 'Communities',
     description: 'Update communities',
-  },
-  {
-    code: 'community.delete',
-    module: 'Communities',
-    description: 'Delete communities',
   },
   {
     code: 'community.view',
@@ -59,49 +49,21 @@ export const permissions = [
     description: 'Publish announcements',
   },
 
+  // HOUSEHOLD CREDIT
   // =====================================================
-  // BILLING
-  // (Rename to Finance later if desired)
-  // =====================================================
-
-  {
-    code: 'billing.create',
-    module: 'Billing',
-    description: 'Create billing',
-  },
-  {
-    code: 'billing.update',
-    module: 'Billing',
-    description: 'Update billing',
-  },
-  {
-    code: 'billing.approve',
-    module: 'Billing',
-    description: 'Approve billing',
-  },
-  {
-    code: 'billing.view',
-    module: 'Billing',
-    description: 'View billing',
-  },
-  {
-    code: 'billing.manage',
-    module: 'Billing',
-    description: 'Run billing operations',
-  },
   {
     code: 'credit.view',
-    module: 'Billing',
+    module: 'Finance',
     description: 'View household credit balances and history',
   },
   {
     code: 'credit.view_own',
-    module: 'Billing',
+    module: 'Finance',
     description: 'View own household credit balance and history',
   },
   {
     code: 'credit.manage',
-    module: 'Billing',
+    module: 'Finance',
     description: 'Issue, adjust, apply, and void household credits',
   },
 
@@ -795,38 +757,6 @@ export const permissions = [
     code: 'notification.update',
     module: 'Notifications',
     description: 'Mark notifications as read',
-  },
-
-  // =====================================================
-  // SUBSCRIPTIONS
-  // =====================================================
-
-  {
-    code: 'subscription.view',
-    module: 'Subscriptions',
-    description: 'View subscription plans and subscription status',
-  },
-
-  {
-    code: 'subscription.manage',
-    module: 'Subscriptions',
-    description: 'Create, update, and manage subscriptions',
-  },
-
-  // =====================================================
-  // INVOICES
-  // =====================================================
-
-  {
-    code: 'invoice.view',
-    module: 'Invoices',
-    description: 'View invoices',
-  },
-
-  {
-    code: 'invoice.manage',
-    module: 'Invoices',
-    description: 'Create, update, and manage invoices',
   },
 
   // =====================================================

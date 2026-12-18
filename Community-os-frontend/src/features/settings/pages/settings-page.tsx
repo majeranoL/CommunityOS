@@ -1,3 +1,4 @@
+import { OptionalModules } from '@/features/settings/components/optional-modules'
 import { useState } from 'react'
 import { Check, Home, Moon, Search, Sun, Monitor } from 'lucide-react'
 import { PageHeader } from '@/components/shared/page-header'
@@ -65,6 +66,7 @@ function householdLabel(item: {
 export default function SettingsPage() {
   const user = useAuthStore((state) => state.user)
   const { theme, setTheme } = useTheme()
+  const canManageModules = useHasPermission(PERMISSIONS.settingsManage)
   const canBrand = useHasPermission(PERMISSIONS.communityBranding)
   const { data: branding, isLoading: brandingLoading } = useBranding()
   const { data: myHousehold } = useMyHousehold()
@@ -500,6 +502,7 @@ export default function SettingsPage() {
 
         <TabsContent value="community" className="mt-6">
           <CommunitySettings />
+          {canManageModules && <OptionalModules />}
         </TabsContent>
 
         {canBrand ? (

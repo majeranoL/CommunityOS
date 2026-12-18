@@ -4,13 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Form,
   FormControl,
@@ -30,7 +24,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CommunityPicker } from '@/features/auth/components/community-picker'
+import { useQuery } from '@tanstack/react-query'
+import { searchCommunities } from '@/features/public/services/communities'
 import { useRegister, useSendOtp } from '@/features/auth/hooks/use-auth'
 import { registerSchema, type RegisterValues } from '@/features/auth/validation/register'
 import { usePageTitle } from '@/lib/use-page-title'
@@ -137,6 +132,15 @@ export default function RegisterPage() {
   })
 
   const email = form.watch('email')
+  const installation = useQuery({
+    queryKey: ['installation', 'community'],
+    queryFn: () => searchCommunities(''),
+  })
+  const hoa = installation.data?.length === 1 ? installation.data[0] : undefined
+  useEffect(() => {
+    form.setValue('communityId', hoa?.id ?? '')
+  }, [form, hoa?.id])
+
   const communityId = form.watch('communityId')
 
   useEffect(() => {
@@ -235,24 +239,22 @@ export default function RegisterPage() {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   {step === 0 ? (
                     <>
-                      <FormField
-                        control={form.control}
-                        name="communityId"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel>Community</FormLabel>
-                            <FormControl>
-                              <CommunityPicker
-                                value={field.value || null}
-                                onChange={(community) => field.onChange(community?.id ?? '')}
-                                onBlur={field.onBlur}
-                                error={undefined}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      <input type="hidden" {...form.register('communityId')} />
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {installation.isLoading
+                          ? 'Loading your HOA…'
+                          : (hoa?.displayName ??
+                            'Registration is unavailable. Please contact your HOA.')}
+                      </p>
+                      {installation.isError && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void installation.refetch()}
+                        >
+                          Retry
+                        </Button>
+                      )}
 
                       <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
@@ -275,7 +277,11 @@ export default function RegisterPage() {
                             <FormItem>
                               <FormLabel>Last name</FormLabel>
                               <FormControl>
-                                <Input placeholder="Dela Cruz" autoComplete="family-name" {...field} />
+                                <Input
+                                  placeholder="Dela Cruz"
+                                  autoComplete="family-name"
+                                  {...field}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -328,7 +334,12 @@ export default function RegisterPage() {
                             <FormItem>
                               <FormLabel>Email</FormLabel>
                               <FormControl>
-                                <Input type="email" placeholder="you@example.com" autoComplete="email" {...field} />
+                                <Input
+                                  type="email"
+                                  placeholder="you@example.com"
+                                  autoComplete="email"
+                                  {...field}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -432,11 +443,17 @@ export default function RegisterPage() {
                           )}
                         />
                         <FormDescription className="mt-2">
-                          Provide at least one of block, lot, unit, or address so we can match your household.
+                          Provide at least one of block, lot, unit, or address so we can match your
+                          household.
                         </FormDescription>
                       </div>
 
-                      <Button type="button" className="w-full" onClick={handleContinue}>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        disabled={!communityId}
+                        onClick={handleContinue}
+                      >
                         Continue
                       </Button>
                     </>
@@ -462,7 +479,9 @@ export default function RegisterPage() {
                             </FormItem>
                           )}
                         />
-                        {devCode && devCode.email === email && devCode.communityId === communityId ? (
+                        {devCode &&
+                        devCode.email === email &&
+                        devCode.communityId === communityId ? (
                           <div className="mt-3 rounded-md border border-dashed p-3">
                             <p className="text-xs font-medium text-muted-foreground">
                               Email delivery is not configured yet. Enter this code:
@@ -473,7 +492,8 @@ export default function RegisterPage() {
                           </div>
                         ) : (
                           <FormDescription className="mt-2">
-                            We&apos;ll email you a 6-digit code to confirm this address belongs to you.
+                            We&apos;ll email you a 6-digit code to confirm this address belongs to
+                            you.
                           </FormDescription>
                         )}
                       </div>
@@ -501,7 +521,10 @@ export default function RegisterPage() {
                       {register.error && (
                         <Alert variant="destructive">
                           <AlertDescription>
-                            {apiErrorMessage(register.error, 'Registration failed. Please try again.')}
+                            {apiErrorMessage(
+                              register.error,
+                              'Registration failed. Please try again.',
+                            )}
                           </AlertDescription>
                         </Alert>
                       )}

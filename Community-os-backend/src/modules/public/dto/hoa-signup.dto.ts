@@ -4,7 +4,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -15,7 +14,7 @@ import { PhoneNumber } from '../../../common/utils/validation';
 /**
  * Public HOA signup request. The community email is used as the login, and
  * the owner's email/password are injected from the community step, so they
- * are optional on the owner here (unlike the superadmin provisioning path).
+ * are optional on the owner here.
  */
 export class HoaSignupOwnerDto {
   @IsString()
@@ -70,6 +69,11 @@ export class HoaSignupOwnerDto {
 
 export class HoaSignupDto {
   @IsString()
+  @MinLength(32)
+  @MaxLength(256)
+  setupKey!: string;
+
+  @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   displayName!: string;
@@ -100,10 +104,6 @@ export class HoaSignupDto {
   @IsOptional()
   @IsString()
   logoUrl?: string;
-
-  @IsOptional()
-  @IsUUID()
-  planId?: string;
 
   @ValidateNested()
   @Type(() => HoaSignupOwnerDto)

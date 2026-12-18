@@ -752,7 +752,8 @@ model User {
 
   status UserStatus @default(ACTIVE)
 
-  isPlatformAdmin Boolean @default(false)
+  /// Legacy flag retained for existing databases. It grants no access.
+  isPlatformAdmin Boolean @default(false) @ignore
 
   isCommunityAccount Boolean @default(false)
 

@@ -49,7 +49,6 @@ const user: SessionUser = {
   email: 'ana@example.com',
   phoneNumber: null,
   avatarUrl: null,
-  isPlatformAdmin: false,
   community: { id: 'c1', code: 'C1', slug: 'c1', displayName: 'Test HOA' },
   resident: null,
   roles: ['President'],

@@ -4,7 +4,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   Matches,
   MaxLength,
   MinLength,
@@ -102,10 +101,6 @@ export class ProvisionCommunityDto {
   @IsOptional()
   @IsString()
   logoUrl?: string;
-
-  @IsOptional()
-  @IsUUID()
-  planId?: string;
 
   @ValidateNested()
   @Type(() => ProvisionOwnerDto)

@@ -2,7 +2,6 @@ import { Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 
 import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
 import { PaymentsService } from '../finance/payments.service';
-import { InvoicesService } from '../subscriptions/invoices.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
 interface WebhookEvent {
@@ -22,7 +21,6 @@ export class GatewayWebhookController {
   constructor(
     private readonly gateway: PaymentsGatewayService,
     private readonly paymentsService: PaymentsService,
-    private readonly invoicesService: InvoicesService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -76,23 +74,16 @@ export class GatewayWebhookController {
       if (metadataPaymentResult.success) {
         return { received: true, applied: 'payment-metadata' };
       }
-      const invoiceResult =
-        await this.invoicesService.markGatewayPaidByGateway(gatewayId);
-      if (invoiceResult.success) {
-        return { received: true, applied: 'invoice' };
-      }
       return { received: true, reason: paymentResult.reason };
     }
 
     if (status === 'FAILED') {
       await this.paymentsService.markGatewayFailed(gatewayId);
-      await this.invoicesService.markGatewayFailedByGateway(gatewayId);
       return { received: true, applied: 'payment-failed' };
     }
 
     if (status === 'EXPIRED') {
       await this.paymentsService.markGatewayExpired(gatewayId);
-      await this.invoicesService.markGatewayExpiredByGateway(gatewayId);
       return { received: true, applied: 'payment-expired' };
     }
 
