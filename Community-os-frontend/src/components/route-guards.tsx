@@ -1,3 +1,4 @@
+import { useEnabledFeatures } from '@/features/features/hooks/use-enabled-features'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
@@ -48,9 +49,11 @@ export function PublicOnlyRoute({ children }: { children: ReactNode }) {
 
 export function PermissionRoute({
   permission,
+  feature,
   children,
 }: {
   permission: string
+  feature?: string
   children: ReactNode
 }) {
   const user = useAuthStore((state) => state.user)
@@ -59,5 +62,16 @@ export function PermissionRoute({
     return <Navigate to="/app/announcements" replace />
   }
 
-  return children
+  return feature ? <ModuleRoute code={feature}>{children}</ModuleRoute> : children
+}
+
+function ModuleRoute({ code, children }: { code: string; children: ReactNode }) {
+  const modules = useEnabledFeatures()
+  if (modules.isPending) return <FullPageLoader />
+  if (modules.isError) {
+    return <button onClick={() => void modules.refetch()}>Retry loading modules</button>
+  }
+  return modules.data.some((item) => item.code === code)
+    ? children
+    : <Navigate to="/app/announcements" replace />
 }

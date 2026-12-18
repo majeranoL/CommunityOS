@@ -122,6 +122,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: '/app/visitors',
         icon: DoorOpen,
         permission: PERMISSIONS.visitorView,
+        feature: 'visitor-gate-management',
       },
     ],
   },

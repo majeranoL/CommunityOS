@@ -14,11 +14,10 @@ describe('App (e2e)', () => {
     await app.close();
   });
 
-  it('exposes the public plans endpoint without auth', async () => {
+  it('no longer exposes plans', async () => {
     const res = await request(app.getHttpServer()).get('/api/public/plans');
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
+    expect(res.status).toBe(404);
   });
 
   it('lists public communities without auth', async () => {

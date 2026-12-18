@@ -24,6 +24,7 @@ describe('Auth lifecycle (e2e)', () => {
     const agent = request.agent(app.getHttpServer());
     const email = uniqueEmail('auth');
     const res = await agent.post('/api/public/hoa/signup').send({
+      setupKey: process.env.HOA_SETUP_KEY,
       displayName: 'Auth Lifecycle HOA',
       email,
       address: '123 Test Street, Test City, Province',
@@ -46,6 +47,7 @@ describe('Auth lifecycle (e2e)', () => {
     const agent = request.agent(app.getHttpServer());
     const email = uniqueEmail('linked');
     const res = await agent.post('/api/public/hoa/signup').send({
+      setupKey: process.env.HOA_SETUP_KEY,
       displayName: 'Link HOA',
       email,
       address: '123 Test Street, Test City, Province',
@@ -89,13 +91,14 @@ describe('Auth lifecycle (e2e)', () => {
     expect(user!.resident!.household!.lot).toBe('7');
     expect(user!.resident!.household!.unit).toBe('2A');
   });
-  it('derives a name-based storefront slug and suffixes on collision', async () => {
+  it('derives a name-based storefront slug and refuses another HOA', async () => {
     const agent = request.agent(app.getHttpServer());
     const displayName = `Metroville Tanza ${Date.now()}`;
-    const baseSlug = `metroville-tanza-${Date.now()}`;
+    const baseSlug = displayName.toLowerCase().replaceAll(' ', '-');
 
     const firstEmail = uniqueEmail('slug1');
     const first = await agent.post('/api/public/hoa/signup').send({
+      setupKey: process.env.HOA_SETUP_KEY,
       displayName,
       email: firstEmail,
       address: '123 Test Street, Test City, Province',
@@ -110,6 +113,7 @@ describe('Auth lifecycle (e2e)', () => {
 
     const secondEmail = uniqueEmail('slug2');
     const second = await agent.post('/api/public/hoa/signup').send({
+      setupKey: process.env.HOA_SETUP_KEY,
       displayName,
       email: secondEmail,
       address: '123 Test Street, Test City, Province',
@@ -119,8 +123,8 @@ describe('Auth lifecycle (e2e)', () => {
         password: PASSWORD,
       },
     });
-    expect(second.status).toBe(201);
-    expect(second.body.data.community.slug).toBe(`${baseSlug}-2`);
+    expect(second.status).toBe(403);
+    expect(await prisma.community.count()).toBe(1);
   });
   it('returns the owner profile via /api/auth/me', async () => {
     const email = uniqueEmail('me');

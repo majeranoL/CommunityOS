@@ -9,6 +9,8 @@ export function useEnabledFeatures() {
   return useQuery({
     queryKey: enabledFeatureKeys.all,
     queryFn: () => featuresService.enabled(),
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 60_000,
     placeholderData: (previous) => previous,
   })
 }

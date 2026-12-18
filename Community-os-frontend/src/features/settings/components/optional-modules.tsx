@@ -36,7 +36,12 @@ export function OptionalModules() {
   return (
     <Card className="mt-6">
       <CardHeader>
-        <CardTitle>Optional HOA modules</CardTitle>
+        <CardTitle>HOA modules</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Choose which tools your HOA uses. Turning a module off hides it from
+          the menu and keeps its records for when you turn it back on.
+          Each member’s role still controls what they can do.
+        </p>
       </CardHeader>
       <CardContent>
         {modules.isLoading && <p>Loading modules…</p>}

@@ -1,3 +1,5 @@
+import { FeatureGuard } from '../../common/guards/feature.guard';
+import { Feature } from '../../common/decorators/feature.decorator';
 import {
   Body,
   Controller,
@@ -25,7 +27,8 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 
 @Controller('visitors')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, FeatureGuard, PermissionsGuard)
+@Feature('visitor-gate-management')
 export class VisitorsController {
   constructor(private readonly visitorsService: VisitorsService) {}
 

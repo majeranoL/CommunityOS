@@ -27,13 +27,10 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 
 import { hasAnyPermission } from '../../common/utils/permissions';
 
-
 @Controller('payments')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class PaymentsController {
-  constructor(
-    private readonly paymentsService: PaymentsService,
-  ) {}
+  constructor(private readonly paymentsService: PaymentsService) {}
 
   // ==========================================
   // Gateway Configuration Status

@@ -50,6 +50,7 @@ export async function provisionCommunity(
   const agent = request.agent(app.getHttpServer());
 
   const res = await agent.post('/api/public/hoa/signup').send({
+    setupKey: process.env.HOA_SETUP_KEY,
     displayName,
     email: owner.email,
     address: '123 Test Street, Test City, Province',

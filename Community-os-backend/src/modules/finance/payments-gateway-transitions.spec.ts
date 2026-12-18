@@ -115,7 +115,7 @@ describe('PaymentsService gateway transitions', () => {
     );
   });
 
-  it('reactivates an inactive community after successful dues payment', async () => {
+  it('does not reactivate an inactive community after successful dues payment', async () => {
     prisma.payment.findFirst.mockResolvedValue(
       buildPayment(PaymentStatus.PROCESSING),
     );
@@ -128,14 +128,7 @@ describe('PaymentsService gateway transitions', () => {
     const result = await service.markGatewaySucceeded('cses_123');
 
     expect(result.success).toBe(true);
-    expect(prisma.community.update).toHaveBeenCalledWith({
-      where: { id: 'c1' },
-      data: {
-        status: CommunityStatus.ACTIVE,
-        suspendedAt: null,
-        suspensionReason: null,
-      },
-    });
+    expect(prisma.community.update).not.toHaveBeenCalled();
   });
 
   it('does not reactivate a manually inactive community after payment', async () => {

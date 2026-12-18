@@ -1,3 +1,4 @@
+import { PrismaService } from '../src/prisma/prisma.service';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
@@ -89,11 +90,9 @@ describe('Uploads auth (e2e)', () => {
       password: PASSWORD,
     });
 
-    const communityB = await provisionCommunity(app, 'Upload Stranger HOA', {
-      firstName: 'Owner',
-      lastName: 'B',
-      email: uniqueEmail('upb'),
-      password: PASSWORD,
+    const prisma = app.get(PrismaService);
+    const foreign = await prisma.community.create({
+      data: { code: 'OLD', slug: 'old', displayName: 'Legacy HOA' },
     });
 
     const upload = await communityA.agent
@@ -107,9 +106,14 @@ describe('Uploads auth (e2e)', () => {
     expect(upload.status).toBe(201);
     const uploadId = upload.body.data.id as string;
 
-    const crossCommunity = await communityB.agent
+    await prisma.upload.update({
+      where: { id: uploadId },
+      data: { communityId: foreign.id },
+    });
+
+    const crossCommunity = await communityA.agent
       .get(`/api/uploads/${uploadId}`)
-      .set(authHeaders(communityB.accessToken));
+      .set(authHeaders(communityA.accessToken));
 
     expect(crossCommunity.status).toBe(404);
   });

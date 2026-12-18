@@ -11,3 +11,4 @@ process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '15m';
 process.env.REFRESH_SECRET =
   process.env.REFRESH_SECRET ?? 'test-refresh-secret';
 process.env.REFRESH_EXPIRES_IN = process.env.REFRESH_EXPIRES_IN ?? '7d';
+process.env.HOA_SETUP_KEY = 'example-only-setup-key-for-tests-1234';
