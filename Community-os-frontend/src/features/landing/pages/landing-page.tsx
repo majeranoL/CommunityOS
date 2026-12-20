@@ -203,10 +203,6 @@ export default function LandingPage() {
             <a href="#addons" className="hover:text-foreground">
               Modules
             </a>
-
-            <a href="https://github.com/majeranoL/CommunityOS" className="hover:text-foreground">
-              Source code
-            </a>
           </nav>
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
