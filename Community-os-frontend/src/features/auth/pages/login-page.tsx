@@ -2,6 +2,7 @@ import { SiteMark, useSiteName } from '@/features/branding/site-identity'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router-dom'
+import { CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -40,18 +41,29 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
-            <SiteMark />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{siteName}</h1>
-            <p className="text-sm text-muted-foreground">Sign in to manage your community</p>
-          </div>
+    <div className="flex min-h-screen flex-col bg-muted/40 lg:flex-row">
+      <section className="flex flex-col items-center gap-2 px-4 pb-6 pt-10 text-center lg:w-1/2 lg:items-start lg:justify-center lg:gap-6 lg:bg-primary lg:p-16 lg:text-left lg:text-primary-foreground">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground lg:bg-primary-foreground lg:text-primary">
+          <SiteMark />
         </div>
+        <div className="lg:space-y-3">
+          <h1 className="text-2xl font-semibold tracking-tight lg:text-4xl">{siteName}</h1>
+          <p className="text-sm text-muted-foreground lg:text-lg lg:text-primary-foreground/80">
+            Sign in to manage your community
+          </p>
+        </div>
+        <ul className="hidden space-y-3 lg:block">
+          {['Pay your dues', 'See announcements', 'Send requests'].map((point) => (
+            <li key={point} className="flex items-center gap-3">
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
+      <div className="flex flex-1 items-start justify-center px-4 pb-10 lg:items-center lg:p-16">
+      <div className="w-full max-w-sm space-y-6">
         <Card>
           <CardHeader>
             <CardTitle>Welcome back</CardTitle>
@@ -117,6 +129,7 @@ export default function LoginPage() {
             Create an account
           </Link>
         </p>
+      </div>
       </div>
     </div>
   )
